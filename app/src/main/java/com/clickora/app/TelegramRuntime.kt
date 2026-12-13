@@ -152,6 +152,10 @@ object TelegramRuntime {
   val h=requireClient(accountId).send(TdApi.GetChatHistory(chatId,0L,0,limit.coerceIn(1,100),false)) as? TdApi.Messages?:return emptyList()
   return h.messages.reversed().map{ChatMessage(accountId,it.chatId,it.id,messageText(it),it.isOutgoing,it.date,callbackLabels(it))}
  }
+ suspend fun awaitReady(accountId:String,timeoutMs:Long=30000):Boolean {
+  val session=sessions[accountId]?:return false
+  return withTimeoutOrNull(timeoutMs){session.state.first{it.authorized};true}?:false
+ }
  suspend fun recentMessages(accountId:String,chatId:Long,limit:Int=30):List<TdApi.Message>{
   val h=requireClient(accountId).send(TdApi.GetChatHistory(chatId,0L,0,limit.coerceIn(1,100),false)) as? TdApi.Messages?:return emptyList()
   return h.messages.toList()

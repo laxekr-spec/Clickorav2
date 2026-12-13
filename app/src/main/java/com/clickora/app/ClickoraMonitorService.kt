@@ -36,6 +36,7 @@ class ClickoraMonitorService:Service(){
     try{
      if(!scenario.optBoolean("enabled",false))continue
      val account=scenario.optString("accountId","primary");val chatId=scenario.optLong("chatId",0L)
+     if(!TelegramRuntime.awaitReady(account,30000)){recordStatus("Telegram аккаунт "+account+" ещё не авторизован");continue}
      TelegramRuntime.recentMessages(account,chatId,30).forEach{m->if(!m.isOutgoing)processMessage(ChatMessage(account,m.chatId,m.id,messageTextForScan(m),m.isOutgoing,m.date,emptyList()))}
     }catch(e:Exception){recordStatus("История не проверена: "+(e.message?:"ошибка"))}
    }
