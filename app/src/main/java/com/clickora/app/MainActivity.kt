@@ -343,7 +343,7 @@ class MainActivity:ComponentActivity(){
     SmsMetric(p,"Без отчёта",stats.unknown.toString(),Icons.Rounded.HourglassEmpty,Modifier.weight(1f))
    }
    SmsMetric(p,"Диалогов с отправкой",stats.threads.toString(),Icons.Rounded.Forum,Modifier.fillMaxWidth())
-   Text("Сегодня: \${stats.todaySent} отправлено · \${stats.todayDelivered} доставлено · \${stats.todayFailed} ошибка",color=p.fg,fontSize=12.sp)
+   Text("Сегодня: ${stats.todaySent} отправлено · ${stats.todayDelivered} доставлено · ${stats.todayFailed} ошибка",color=p.fg,fontSize=12.sp)
    Text("Статус доставки доступен только если оператор и устройство передали отчёт. «Без отчёта» не означает, что SMS не дошло.",color=Muted,fontSize=11.sp)
    OutlinedButton(onClick=onRefresh,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Refresh,null);Spacer(Modifier.width(7.dp));Text("Обновить статистику")}
    Button(onClick={
