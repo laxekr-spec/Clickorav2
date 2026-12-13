@@ -1,5 +1,12 @@
 package com.clickora.app
 import android.os.Bundle
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -166,8 +173,8 @@ class MainActivity:ComponentActivity(){
       }
      }
      NavigationBar(containerColor=p.panel,contentColor=p.fg,modifier=Modifier.height(66.dp)){
-      listOf(Triple("Обзор",Icons.Rounded.Home,"Главная"),Triple("Боты",Icons.Rounded.SmartToy,"Боты"),Triple("Автоматизация",Icons.Rounded.Bolt,"Сценарии"),Triple("Чаты",Icons.Rounded.ChatBubbleOutline,"Чат")).forEach{(label,icon,target)->
-       NavigationBarItem(selected=page==target,onClick={page=target},icon={Icon(icon,null)},label={Text(label,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=p.glow,selectedTextColor=p.glow,indicatorColor=p.accent.copy(alpha=.18f),unselectedIconColor=Muted,unselectedTextColor=Muted))
+      listOf(Triple("Обзор",Icons.Rounded.Home,"Главная"),Triple("Боты",Icons.Rounded.SmartToy,"Боты"),Triple("Авто",Icons.Rounded.Bolt,"Сценарии"),Triple("Чаты",Icons.Rounded.ChatBubbleOutline,"Чат"),Triple("SMS",Icons.Rounded.Sms,"Google SMS"),Triple("Кальк.",Icons.Rounded.Calculate,"Калькулятор")).forEach{(label,icon,target)->
+       NavigationBarItem(selected=page==target,onClick={page=target},icon={Icon(icon,null)},label={Text(label,fontSize=8.sp,maxLines=1)},colors=NavigationBarItemDefaults.colors(selectedIconColor=p.glow,selectedTextColor=p.glow,indicatorColor=p.accent.copy(alpha=.18f),unselectedIconColor=Muted,unselectedTextColor=Muted))
       }
      }
      if(status.isNotBlank())Text(status,color=if(status.contains("ошиб",true)||status.contains("не удалось",true))Color(0xFFFF7788) else p.glow,fontSize=10.sp,modifier=Modifier.fillMaxWidth().background(p.panel).padding(horizontal=14.dp,vertical=5.dp),maxLines=2)
@@ -310,6 +317,63 @@ class MainActivity:ComponentActivity(){
   if(tg.needsPhone){OutlinedTextField(phone,{phone=it},modifier=Modifier.fillMaxWidth(),label={Text("Номер телефона")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),shape=RoundedCornerShape(14.dp));Button(onClick={TelegramRuntime.submitPhone(phone,activeId)},enabled=phone.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Получить код")}}
   if(tg.needsCode){OutlinedTextField(code,{code=it.filter(Char::isDigit)},modifier=Modifier.fillMaxWidth(),label={Text("Код Telegram")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(14.dp));Button(onClick={TelegramRuntime.submitCode(code,activeId)},enabled=code.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Подтвердить код")}}
   if(tg.needsPassword){OutlinedTextField(password,{password=it},modifier=Modifier.fillMaxWidth(),label={Text("Пароль 2FA")},visualTransformation=PasswordVisualTransformation(),shape=RoundedCornerShape(14.dp));Button(onClick={TelegramRuntime.submitPassword(password,activeId);password=""},enabled=password.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Войти")}}
+ }
+}
+
+
+@Composable private fun GoogleSmsPage(p:Palette,refresh:Int,onRefresh:()->Unit){
+ val context=LocalContext.current
+ var permitted by remember{mutableStateOf(ContextCompat.checkSelfPermission(context,Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)}
+ var stats by remember{mutableStateOf(SmsStatsSnapshot())}
+ var scheduleLabel by remember{mutableStateOf("")}
+ val permissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->permitted=granted;if(granted)onRefresh()}
+ LaunchedEffect(permitted,refresh){if(permitted)stats=SmsStatsReader.read(context)}
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  Text("Google SMS",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
+  Text("Локальная статистика SMS. Текст сообщений и содержимое переписок не читаются.",fontSize=12.sp,color=Muted)
+  if(!permitted){
+   Surface(color=p.panel,shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Icon(Icons.Rounded.Sms,color=p.glow,contentDescription=null,modifier=Modifier.size(32.dp));Text("Нужен доступ к SMS",color=p.fg,fontWeight=FontWeight.Bold);Text("Разрешение READ_SMS используется только для подсчёта отправленных сообщений, статусов и количества диалогов.",color=Muted,fontSize=12.sp);Button(onClick={permissionLauncher.launch(Manifest.permission.READ_SMS)},colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Text("Разрешить доступ")}}}
+  }else{
+   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    SmsMetric(p,"Отправлено",stats.sent.toString(),Icons.Rounded.Send,Modifier.weight(1f))
+    SmsMetric(p,"Доставлено",stats.delivered.toString(),Icons.Rounded.DoneAll,Modifier.weight(1f))
+   }
+   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    SmsMetric(p,"Не доставлено",stats.failed.toString(),Icons.Rounded.ErrorOutline,Modifier.weight(1f))
+    SmsMetric(p,"Без отчёта",stats.unknown.toString(),Icons.Rounded.HourglassEmpty,Modifier.weight(1f))
+   }
+   SmsMetric(p,"Диалогов с отправкой",stats.threads.toString(),Icons.Rounded.Forum,Modifier.fillMaxWidth())
+   Text("Сегодня: \${stats.todaySent} отправлено · \${stats.todayDelivered} доставлено · \${stats.todayFailed} ошибка",color=p.fg,fontSize=12.sp)
+   Text("Статус доставки доступен только если оператор и устройство передали отчёт. «Без отчёта» не означает, что SMS не дошло.",color=Muted,fontSize=11.sp)
+   OutlinedButton(onClick=onRefresh,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Refresh,null);Spacer(Modifier.width(7.dp));Text("Обновить статистику")}
+   Button(onClick={
+    val now=java.util.Calendar.getInstance()
+    TimePickerDialog(context,{_,hour,minute->
+     SmsReportScheduler.schedule(context,hour,minute)
+     scheduleLabel="Ежедневный отчёт запланирован на %02d:%02d".format(hour,minute)
+    },now.get(java.util.Calendar.HOUR_OF_DAY),now.get(java.util.Calendar.MINUTE),true).show()
+   },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Schedule,null);Spacer(Modifier.width(7.dp));Text("Настроить отчёт в конце дня")}
+   if(scheduleLabel.isNotBlank())Text(scheduleLabel,color=p.glow,fontSize=12.sp)
+   Text("Ежедневный отчёт содержит только агрегированные числа. Скриншоты личных чатов не создаются.",color=Muted,fontSize=10.sp)
+  }
+ }
+}
+@Composable private fun SmsMetric(p:Palette,label:String,value:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier){
+ Row(modifier.background(p.panel,RoundedCornerShape(15.dp)).padding(14.dp),verticalAlignment=Alignment.CenterVertically){Icon(icon,null,tint=p.glow,modifier=Modifier.size(22.dp));Spacer(Modifier.width(10.dp));Column{Text(value,color=p.fg,fontSize=20.sp,fontWeight=FontWeight.Bold);Text(label,color=Muted,fontSize=10.sp)}}
+}
+@Composable private fun CalculatorPage(p:Palette){
+ var first by remember{mutableStateOf("")};var second by remember{mutableStateOf("")};var result by remember{mutableStateOf("—")};var operation by remember{mutableStateOf("+")}
+ fun calculate(){val a=first.replace(',','.').toDoubleOrNull();val b=second.replace(',','.').toDoubleOrNull();result=if(a==null||b==null)"Проверь числа" else when(operation){"+"->(a+b).toString(); "−"->(a-b).toString(); "×"->(a*b).toString(); "÷"->if(b==0.0)"На ноль делить нельзя" else (a/b).toString();else->"—"}}
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+  Text("Калькулятор",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
+  OutlinedTextField(first,{first=it},modifier=Modifier.fillMaxWidth(),label={Text("Первое число")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),shape=RoundedCornerShape(14.dp))
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
+   listOf("+","−","×","÷").forEach{op->FilterChip(selected=operation==op,onClick={operation=op},label={Text(op,fontSize=20.sp)},modifier=Modifier.weight(1f))}
+  }
+  OutlinedTextField(second,{second=it},modifier=Modifier.fillMaxWidth(),label={Text("Второе число")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),shape=RoundedCornerShape(14.dp))
+  Button(onClick={calculate()},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(14.dp)){Text("Посчитать")}
+  Surface(color=p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text("Результат",color=Muted,fontSize=12.sp);Text(result,color=p.glow,fontSize=27.sp,fontWeight=FontWeight.Bold)}}
+  TextButton(onClick={first="";second="";result="—";operation="+"}){Text("Очистить",color=Muted)}
  }
 }
 
