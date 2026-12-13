@@ -49,8 +49,10 @@ class ClickoraMonitorService:Service(){
    if(maxClicks>0&&clickCount>=maxClicks)continue
    val key=id+":"+message.messageId
    if(scenario.optBoolean("clickOnce",true)&&clicked.contains(key))continue
-   val m=TelegramRuntime.getMessage(account,chatId,message.messageId)
-   if(m==null){recordStatus("Сообщение не найдено в TDLib");continue}
+   var resolved=TelegramRuntime.getMessage(account,chatId,message.messageId)
+   repeat(4){if(resolved==null){delay(250);resolved=TelegramRuntime.getMessage(account,chatId,message.messageId)}}
+   val m=resolved
+   if(m==null){recordStatus("Сообщение пока недоступно в TDLib; событие будет обработано при следующем обновлении");continue}
    val candidates=TelegramRuntime.callbackButtons(account,m).filter{if(exact)it.buttonText.equals(buttonNeedle,!sensitive) else contains(it.buttonText,buttonNeedle,sensitive)}
    if(candidates.isEmpty()){recordStatus("Совпало сообщение, но callback «"+buttonNeedle+"» не найден");continue}
    val cooldown=scenario.optLong("cooldownMs",0L).coerceIn(0L,3600000L);val now=System.currentTimeMillis()
