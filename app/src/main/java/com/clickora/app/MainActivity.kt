@@ -357,7 +357,7 @@ class MainActivity:ComponentActivity(){
    }}
   }else{
    if(loading)LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=p.glow)
-   if(stats.accessError!=null)Text(stats.accessError,color=Color(0xFFFF8A8A),fontSize=12.sp)
+   stats.accessError?.let{error->Text(error,color=Color(0xFFFF8A8A),fontSize=12.sp)}
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SmsMetric(p,"Отправлено",stats.sent.toString(),Icons.Rounded.Send,Modifier.weight(1f));SmsMetric(p,"Подтверждено статусом сети",stats.delivered.toString(),Icons.Rounded.DoneAll,Modifier.weight(1f))}
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SmsMetric(p,"Ошибки",stats.failed.toString(),Icons.Rounded.ErrorOutline,Modifier.weight(1f));SmsMetric(p,"Нет отчёта",stats.unknown.toString(),Icons.Rounded.HourglassEmpty,Modifier.weight(1f))}
    SmsMetric(p,"Диалогов с отправкой",stats.threads.toString(),Icons.Rounded.Forum,Modifier.fillMaxWidth())
