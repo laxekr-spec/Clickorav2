@@ -151,7 +151,7 @@ object TelegramRuntime {
  suspend fun chatHistory(chatId:Long,accountId:String=mutableActive.value,limit:Int=60):List<ChatMessage>{
   val client=requireClient(accountId)
   val h=client.send(TdApi.GetChatHistory(chatId,0L,0,limit.coerceIn(1,100),false)) as? TdApi.Messages?:return emptyList()
-  return h.messages.reversed().map{toChatMessage(client,it,true)}
+  return h.messages.reversed().map{toChatMessage(client,accountId,it,true)}
  }
  suspend fun awaitReady(accountId:String,timeoutMs:Long=30000):Boolean {
   val session=sessions[accountId]?:return false

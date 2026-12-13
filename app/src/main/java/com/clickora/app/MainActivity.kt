@@ -48,7 +48,7 @@ private val Muted=Color(0xFF9AAABD)
 private data class Palette(val bg:Color,val panel:Color,val panel2:Color,val accent:Color,val glow:Color,val fg:Color)
 private fun palette(key:String):Palette=when(key){
  "blue"->Palette(Color(0xFF071624),Color(0xFF102536),Color(0xFF18364A),Color(0xFF258BFF),Color(0xFF66D8FF),Color.White)
- "purple"->Palette(Color(0xFF080F1B),Color(0xFF111D2D),Color(0xFF1A2B40),Color(0xFF7967FF),Color(0xFF56E0C0),Color(0xFFF2F6FF)
+ "purple"->Palette(Color(0xFF080F1B),Color(0xFF111D2D),Color(0xFF1A2B40),Color(0xFF7967FF),Color(0xFF56E0C0),Color(0xFFF2F6FF))
  "green"->Palette(Color(0xFF06150F),Color(0xFF10251B),Color(0xFF183629),Color(0xFF16B86A),Color(0xFF62E6A3),Color.White)
  "red"->Palette(Color(0xFF19090F),Color(0xFF2A111D),Color(0xFF381725),Color(0xFFEF3F70),Color(0xFFFF829F),Color.White)
  "gold"->Palette(Color(0xFF191207),Color(0xFF2B2110),Color(0xFF3B2C15),Color(0xFFE7A82C),Color(0xFFFFD477),Color.White)
