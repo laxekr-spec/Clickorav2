@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -35,6 +37,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             var target by remember { mutableStateOf(prefs.getString("target", "") ?: "") }
             var enabled by remember { mutableStateOf(false) }
+            var apiId by remember { mutableStateOf(SecureTelegramCredentials.load(this@MainActivity)?.first ?: "") }
+            var apiHash by remember { mutableStateOf("") }
+            var credentialsSaved by remember { mutableStateOf(SecureTelegramCredentials.hasSaved(this@MainActivity)) }
+            var credentialsMessage by remember { mutableStateOf("") }
             MaterialTheme(colorScheme = darkColorScheme(
                 background = Bg, surface = Panel, primary = Silver,
                 onPrimary = Bg, onBackground = Color(0xFFF3F6FA),
@@ -99,6 +105,62 @@ class MainActivity : ComponentActivity() {
                                     if (launch != null) startActivity(launch)
                                     else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://telegram.org/android")))
                                 }) { Icon(Icons.Rounded.OpenInNew, "Открыть Telegram", tint = Silver) }
+                            }
+                        }
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Security, null, tint = Silver)
+                                    Spacer(Modifier.width(9.dp))
+                                    Text("TELEGRAM API", fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                                    Spacer(Modifier.weight(1f))
+                                    if (credentialsSaved) Text("СОХРАНЕНО", color = Color(0xFF8FC7A5), fontSize = 10.sp)
+                                }
+                                Text("Введи данные своего приложения Telegram. API Hash будет зашифрован Android Keystore и не сохранится в открытом виде.", color = Muted, fontSize = 12.sp)
+                                OutlinedTextField(
+                                    value = apiId, onValueChange = { apiId = it.filter(Char::isDigit) },
+                                    modifier = Modifier.fillMaxWidth(), label = { Text("API ID") },
+                                    placeholder = { Text("Например: 12345678") }, singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                OutlinedTextField(
+                                    value = apiHash, onValueChange = { apiHash = it.trim() },
+                                    modifier = Modifier.fillMaxWidth(), label = { Text("API Hash") },
+                                    placeholder = { Text(if (credentialsSaved) "Введи новый Hash для замены" else "Вставь API Hash") },
+                                    singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                Button(
+                                    onClick = {
+                                        try {
+                                            SecureTelegramCredentials.save(this@MainActivity, apiId, apiHash)
+                                            apiHash = ""
+                                            credentialsSaved = true
+                                            credentialsMessage = "Данные зашифрованы и сохранены на устройстве."
+                                        } catch (e: Exception) {
+                                            credentialsMessage = e.message ?: "Не удалось сохранить данные."
+                                        }
+                                    },
+                                    enabled = apiId.isNotBlank() && apiHash.isNotBlank(),
+                                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Silver, contentColor = Bg)
+                                ) {
+                                    Icon(Icons.Rounded.Lock, null); Spacer(Modifier.width(8.dp))
+                                    Text("Зашифровать и сохранить", fontWeight = FontWeight.Bold)
+                                }
+                                if (credentialsMessage.isNotBlank()) Text(credentialsMessage, color = Muted, fontSize = 11.sp)
+                                if (credentialsSaved) {
+                                    TextButton(onClick = {
+                                        SecureTelegramCredentials.clear(this@MainActivity)
+                                        credentialsSaved = false
+                                        apiId = ""
+                                        apiHash = ""
+                                        credentialsMessage = "Сохранённые данные удалены."
+                                    }) { Text("Удалить сохранённые данные", color = Muted) }
+                                }
+                                Text("Важно: это сохраняет API ID и Hash безопасно. Сам вход в аккаунт и TDLib-подключение — следующий этап разработки.", color = Muted, fontSize = 11.sp)
                             }
                         }
                         Spacer(Modifier.weight(1f))
