@@ -34,7 +34,7 @@ data class SmsStatsSnapshot(
 )
 
 object SmsStatsReader {
-    private data class SmsRow(val id: Long, val type: Int, val date: Long, val threadId: Long, val status: Int)
+    private data class SmsRow(val id: Long, val type: Int, val date: Long, val dateSent: Long, val threadId: Long, val status: Int)
 
     private val sourceUris = listOf(
         Telephony.Sms.CONTENT_URI,
@@ -61,6 +61,7 @@ object SmsStatsReader {
             BaseColumns._ID,
             Telephony.Sms.TYPE,
             Telephony.Sms.DATE,
+            Telephony.Sms.DATE_SENT,
             Telephony.Sms.THREAD_ID,
             Telephony.Sms.STATUS
         )
@@ -82,6 +83,7 @@ object SmsStatsReader {
                     val idCol = it.getColumnIndex(BaseColumns._ID)
                     val typeCol = it.getColumnIndex(Telephony.Sms.TYPE)
                     val dateCol = it.getColumnIndex(Telephony.Sms.DATE)
+                    val dateSentCol = it.getColumnIndex(Telephony.Sms.DATE_SENT)
                     val threadCol = it.getColumnIndex(Telephony.Sms.THREAD_ID)
                     val statusCol = it.getColumnIndex(Telephony.Sms.STATUS)
                     if (idCol < 0 || typeCol < 0 || dateCol < 0 || threadCol < 0 || statusCol < 0) {
@@ -94,6 +96,7 @@ object SmsStatsReader {
                                 id = it.getLong(idCol),
                                 type = it.getInt(typeCol),
                                 date = it.getLong(dateCol),
+                                dateSent = if (dateSentCol >= 0 && !it.isNull(dateSentCol)) it.getLong(dateSentCol) else 0L,
                                 threadId = it.getLong(threadCol),
                                 status = it.getInt(statusCol)
                             )
@@ -122,10 +125,16 @@ object SmsStatsReader {
         var inboxRows = 0
         var outboxRows = 0
         var latestSentAt = 0L
+        var latestAnyAt = 0L
+        val typeCounts = sortedMapOf<Int, Int>()
+        val typeLatestAt = sortedMapOf<Int, Long>()
         val allThreads = HashSet<Long>()
         val todayThreads = HashSet<Long>()
 
         for (row in rows.values) {
+            typeCounts[row.type] = (typeCounts[row.type] ?: 0) + 1
+            if (row.date > (typeLatestAt[row.type] ?: 0L)) typeLatestAt[row.type] = row.date
+            if (row.date > latestAnyAt) latestAnyAt = row.date
             val today = row.date >= startOfToday
             when (row.type) {
                 Telephony.Sms.MESSAGE_TYPE_SENT -> {
@@ -164,7 +173,8 @@ object SmsStatsReader {
             }
         }
 
-        val diagnostic = "Разрешение READ_SMS: выдано. Уникальных записей: ${rows.size}; SENT: $sentRows; FAILED: $failedRows; INBOX: $inboxRows; OUTBOX: $outboxRows; последняя отправка: ${if (latestSentAt > 0) latestSentAt.toString() else "нет"}. Источники: ${queryReport.joinToString("; ")}. Содержимое и номера не читаются."
+        val typeSummary = typeCounts.entries.joinToString(", ") { (type, count) -> "$type=$count@${typeLatestAt[type] ?: 0L}" }
+        val diagnostic = "READ_SMS: выдано. Уникальных: ${rows.size}; SENT(2): $sentRows; FAILED(5): $failedRows; INBOX(1): $inboxRows; OUTBOX(4): $outboxRows; типы [${typeSummary}]; последняя дата в базе: $latestAnyAt; последняя отправка SENT: ${if (latestSentAt > 0) latestSentAt.toString() else "нет"}. Источники: ${queryReport.joinToString("; ")}. Читаются только метаданные."
         return SmsStatsSnapshot(
             sent = sent,
             delivered = delivered,
