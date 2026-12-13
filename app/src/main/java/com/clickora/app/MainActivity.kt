@@ -68,6 +68,12 @@ private val themes=listOf("purple" to "Obsidian Aurora","anime" to "Аниме /
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
   getSharedPreferences("clickora_economy",MODE_PRIVATE).edit().clear().apply()
+  val migrations=getSharedPreferences("clickora_migrations",MODE_PRIVATE)
+  if(!migrations.getBoolean("repeat_callback_defaults_v1",false)){
+   val monitor=getSharedPreferences("clickora_monitor",MODE_PRIVATE)
+   try{val scenarios=JSONArray(monitor.getString("scenarios","[]")?:"[]");for(i in 0 until scenarios.length()){val item=scenarios.getJSONObject(i);if(item.optInt("maxClicks",1)==1)item.put("maxClicks",1000);if(item.optLong("cooldownMs",5000L)>=5000L)item.put("cooldownMs",0L)};monitor.edit().putString("scenarios",scenarios.toString()).apply()}catch(_:Exception){}
+   migrations.edit().putBoolean("repeat_callback_defaults_v1",true).apply()
+  }
   val prefs=getSharedPreferences("clickora",MODE_PRIVATE)
   setContent {
    var theme by remember{mutableStateOf(prefs.getString("theme","purple")?:"purple")}
@@ -77,7 +83,7 @@ class MainActivity:ComponentActivity(){
    var botInput by remember{mutableStateOf("")};var botSearch by remember{mutableStateOf("")}
    var messageNeedle by remember{mutableStateOf(prefs.getString("message_filter","")?:"")}
    var buttonNeedle by remember{mutableStateOf(prefs.getString("button_filter","")?:"")}
-   var interval by remember{mutableIntStateOf(prefs.getInt("interval",1))}
+   var interval by remember{mutableIntStateOf(prefs.getInt("interval",0))}
    var enabled by remember{mutableStateOf(prefs.getBoolean("monitor_running",false))}
    var scenarioEnabled by remember{mutableStateOf(prefs.getBoolean("scenario_enabled",true))}
    var backgroundWork by remember{mutableStateOf(prefs.getBoolean("background_work",true))}
@@ -104,7 +110,7 @@ class MainActivity:ComponentActivity(){
     prefs.edit().putLong("selected_bot_$activeAccountId",selected).apply()
     if(selected!=0L){
      val saved=try{val arr=JSONArray(getSharedPreferences("clickora_monitor",MODE_PRIVATE).getString("scenarios","[]")?:"[]");(0 until arr.length()).map{arr.getJSONObject(it)}.firstOrNull{it.optString("id")==activeAccountId+":"+selected}}catch(_:Exception){null}
-     if(saved!=null){messageNeedle=saved.optString("messageText","");buttonNeedle=saved.optString("buttonText","");matchMode=saved.optString("matchMode","contains");caseSensitive=saved.optBoolean("caseSensitive",false);exactButton=saved.optBoolean("exactButton",true);clickOnce=saved.optBoolean("clickOnce",true);maxClicks=saved.optInt("maxClicks",1000);delayMs=saved.optInt("delayMs",0);interval=(saved.optLong("cooldownMs",1000L)/1000L).toInt().coerceIn(0,60);scenarioEnabled=saved.optBoolean("enabled",false)}
+     if(saved!=null){messageNeedle=saved.optString("messageText","");buttonNeedle=saved.optString("buttonText","");matchMode=saved.optString("matchMode","contains");caseSensitive=saved.optBoolean("caseSensitive",false);exactButton=saved.optBoolean("exactButton",true);clickOnce=saved.optBoolean("clickOnce",true);maxClicks=saved.optInt("maxClicks",1000).let{if(it==1)1000 else it};delayMs=saved.optInt("delayMs",0);interval=(saved.optLong("cooldownMs",0L)/1000L).toInt().coerceIn(0,60);scenarioEnabled=saved.optBoolean("enabled",false)}
     }
    }
    LaunchedEffect(selected){prefs.edit().putLong("selected_bot",selected).apply()}
