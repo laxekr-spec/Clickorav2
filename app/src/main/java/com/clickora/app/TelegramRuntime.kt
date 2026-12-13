@@ -12,7 +12,7 @@ data class TelegramUiState(val status:String="Не подключено",val nee
 data class TelegramAccount(val accountId:String,val telegramId:Long=0L,val firstName:String="",val lastName:String="",val username:String="",val phoneNumber:String="",val photoPath:String?=null,val status:String="Не подключено",val needsPhone:Boolean=false,val needsCode:Boolean=false,val needsPassword:Boolean=false,val authorized:Boolean=false) {
  val displayName:String get()=listOf(firstName,lastName).filter{it.isNotBlank()}.joinToString(" ").ifBlank{"Telegram аккаунт"}
 }
-data class BotEntry(val chatId:Long,val username:String,val title:String,val avatarPath:String?=null,val userId:Long=0L)
+data class BotEntry(val chatId:Long,val username:String,val title:String,val avatarPath:String?=null,val userId:Long=0L,val accountId:String="primary")
 data class CallbackButtonInfo(val chatId:Long,val messageId:Long,val messageText:String,val buttonText:String,val payload:ByteArray,val accountId:String="")
 data class ChatMessage(val accountId:String,val chatId:Long,val messageId:Long,val text:String,val outgoing:Boolean,val date:Int,val buttons:List<String> = emptyList())
 private data class AccountSession(val id:String,val client:TdClient,val state:MutableStateFlow<TelegramUiState> = MutableStateFlow(TelegramUiState(status="Подключаемся…")),var profile:TelegramAccount=TelegramAccount(id),var avatarFileId:Int=0)
@@ -120,7 +120,7 @@ object TelegramRuntime {
   if(user.type !is TdApi.UserTypeBot)error("Это не Telegram-бот")
   var avatar:String?=null
   user.profilePhoto?.small?.let{val f=td.send(TdApi.DownloadFile(it.id,32,0,0,true)) as? TdApi.File;if(f?.local?.isDownloadingCompleted==true)avatar=f.local.path}
-  return BotEntry(chat.id,username,chat.title.ifBlank{user.firstName},avatar,user.id)
+  return BotEntry(chat.id,username,chat.title.ifBlank{user.firstName},avatar,user.id,accountId)
  }
  suspend fun findCallbackButtons(bot:BotEntry,messageNeedle:String,buttonNeedle:String,accountId:String=mutableActive.value):List<CallbackButtonInfo>{
   val history=requireClient(accountId).send(TdApi.GetChatHistory(bot.chatId,0L,0,40,false)) as? TdApi.Messages?:return emptyList()
@@ -129,6 +129,11 @@ object TelegramRuntime {
  suspend fun callbackButtons(accountId:String,m:TdApi.Message):List<CallbackButtonInfo>{
   val markup=m.replyMarkup as? TdApi.ReplyMarkupInlineKeyboard?:return emptyList()
   return markup.rows.flatMap{row->row.filter{it.type is TdApi.InlineKeyboardButtonTypeCallback}.map{b->CallbackButtonInfo(m.chatId,m.id,messageText(m),b.text,(b.type as TdApi.InlineKeyboardButtonTypeCallback).data,accountId)}}
+ }
+ suspend fun clickCallbackForMessage(accountId:String,chatId:Long,messageId:Long,buttonText:String):String {
+  val message=getMessage(accountId,chatId,messageId)?:error("Сообщение уже недоступно")
+  val button=callbackButtons(accountId,message).firstOrNull{it.buttonText==buttonText}?:error("Callback-кнопка больше не доступна")
+  return clickCallback(button)
  }
  suspend fun clickCallback(b:CallbackButtonInfo):String {
   val a=requireClient(b.accountId.ifBlank{mutableActive.value}).send(TdApi.GetCallbackQueryAnswer(b.chatId,b.messageId,TdApi.CallbackQueryPayloadData(b.payload))) as? TdApi.CallbackQueryAnswer
