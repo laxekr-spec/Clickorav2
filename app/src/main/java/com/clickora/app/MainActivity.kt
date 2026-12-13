@@ -55,7 +55,7 @@ class MainActivity:ComponentActivity(){
    var busy by remember{mutableStateOf(false)}
    val scope=rememberCoroutineScope()
    val tg by TelegramRuntime.state.collectAsState()
-   val light=theme=="light"; val bg=if(light)LightBg else DarkBg; val panel=if(light)LightPanel else DarkPanel
+   val light=theme=="light"; val bg=if(light)LightBg else if(theme=="dark") Color(0xFF101318) else DarkBg; val panel=if(light)LightPanel else if(theme=="dark") Color(0xFF1B212A) else DarkPanel
    val fg=if(light)Color(0xFF20182C) else Color(0xFFF7F2FF)
    val scheme=if(light)lightColorScheme(primary=Accent,background=bg,surface=panel,onPrimary=Color.White,onBackground=fg,onSurface=fg)
     else darkColorScheme(primary=Bright,background=bg,surface=panel,onPrimary=Color.White,onBackground=fg,onSurface=fg,secondary=Muted)
@@ -81,7 +81,7 @@ class MainActivity:ComponentActivity(){
       }
      }
      Spacer(Modifier.height(12.dp))
-     when(page){
+     Box(Modifier.weight(1f)) { when(page){
       "Главная"->HomePage(panel,fg,tg.status,tg.authorized,bots.size,found.size,{page="Боты"},{page="Сценарии"},{page="Настройки"})
       "Боты"->BotsPage(panel,fg,bots,selected,botInput,{botInput=it},{selected=it},{
        if(!tg.authorized)status="Сначала подключи Telegram в настройках" else {busy=true;status="Ищем бота…";scope.launch{try{val b=TelegramRuntime.addBot(botInput);if(bots.none{it.chatId==b.chatId})bots=bots+b;selected=b.chatId;botInput="";status="Бот @\${b.username} добавлен"}catch(e:Exception){status=e.message?:"Не удалось добавить бота"};busy=false}}
@@ -91,10 +91,9 @@ class MainActivity:ComponentActivity(){
        if(bot==null)status="Сначала добавь и выбери бота" else {busy=true;status="Ищем сообщения и кнопки…";found=emptyList();scope.launch{try{found=TelegramRuntime.findCallbackButtons(bot,messageNeedle,buttonNeedle);status=if(found.isEmpty())"Подходящих callback-кнопок не найдено" else "Найдено кнопок: \${found.size}"}catch(e:Exception){status=e.message?:"Ошибка поиска"};busy=false}}
       },{button->busy=true;status="Отправляем callback…";scope.launch{try{status=TelegramRuntime.clickCallback(button)}catch(e:Exception){status=e.message?:"Не удалось нажать кнопку"};busy=false}})
       else->SettingsPage(panel,fg,theme,{theme=it;prefs.edit().putString("theme",it).apply()},SecureTelegramCredentials.load(this@MainActivity)?.first?:"",SecureTelegramCredentials.hasSaved(this@MainActivity),tg,
-       {id,hash->try{SecureTelegramCredentials.save(this@MainActivity,id,hash);TelegramRuntime.start(this@MainActivity)}catch(e:Exception){status=e.message?:"Ошибка сохранения API"}},
+       {id,hash->try{if(hash.isNotBlank())SecureTelegramCredentials.save(this@MainActivity,id,hash);TelegramRuntime.start(this@MainActivity)}catch(e:Exception){status=e.message?:"Ошибка сохранения API"}},
        {startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))},{SecureTelegramCredentials.clear(this@MainActivity);status="API-данные удалены. TDLib-сессия хранится отдельно."})
-     }
-     Spacer(Modifier.weight(1f))
+     } }
      if(status.isNotBlank())Text(status,color=if(status.contains("ошиб",true)||status.contains("не удалось",true))Color(0xFFFF777F) else Bright,fontSize=11.sp,modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=7.dp))
      Text("CLICKORA • BUILD 1.2",color=Muted.copy(alpha=.65f),fontSize=9.sp,letterSpacing=1.5.sp,modifier=Modifier.align(Alignment.CenterHorizontally).padding(bottom=9.dp))
     }

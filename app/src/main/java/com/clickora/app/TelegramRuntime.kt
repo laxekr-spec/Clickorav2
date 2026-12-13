@@ -8,7 +8,7 @@ import java.io.File
 
 data class TelegramUiState(val status:String="Не подключено",val needsPhone:Boolean=false,val needsCode:Boolean=false,val needsPassword:Boolean=false,val authorized:Boolean=false)
 data class BotEntry(val chatId:Long,val username:String,val title:String)
-data class CallbackButtonInfo(val chatId:Long,val messageId:Long,val messageText:String,val buttonText:String,val payload:ByteArray)
+data class CallbackButtonInfo(val chatId:Long,val messageId:Int,val messageText:String,val buttonText:String,val payload:ByteArray)
 
 object TelegramRuntime {
  private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
