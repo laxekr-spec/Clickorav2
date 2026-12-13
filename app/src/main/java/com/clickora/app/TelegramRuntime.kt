@@ -114,7 +114,7 @@ object TelegramRuntime {
  suspend fun addBot(raw:String,accountId:String=mutableActive.value):BotEntry {
   val td=requireClient(accountId);val username=raw.trim().removePrefix("@")
   require(username.matches(Regex("[A-Za-z0-9_]{5,32}"))){"Укажи корректный username"}
-  val chat=td.send(TdApi.SearchPublicChat(username)) as? TdApi.Chat?:error("Telegram не нашёл этого бота")
+  val chat=td.send(TdApi.SearchPublicChat(username)) as? TdApi.Chat?:error("Telegram не нашёл этого бота. Проверь username и попробуй снова.")
   val pc=chat.type as? TdApi.ChatTypePrivate?:error("Это не личный чат с ботом")
   val user=td.send(TdApi.GetUser(pc.userId)) as? TdApi.User?:error("Не удалось получить профиль бота")
   if(user.type !is TdApi.UserTypeBot)error("Это не Telegram-бот")

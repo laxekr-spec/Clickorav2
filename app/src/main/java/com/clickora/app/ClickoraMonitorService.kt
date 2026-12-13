@@ -21,6 +21,7 @@ class ClickoraMonitorService:Service(){
  private val clicked=ConcurrentHashMap.newKeySet<String>()
  private val clickCounts=ConcurrentHashMap<String,Int>()
  private val lastClickAt=ConcurrentHashMap<String,Long>()
+ private var monitorJob:Job?=null
  override fun onBind(intent:Intent?):IBinder?=null
  override fun onCreate(){super.onCreate();createChannel()}
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
@@ -28,7 +29,7 @@ class ClickoraMonitorService:Service(){
   val notification=buildNotification("Подключаем Telegram и запускаем мониторинг")
   if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION_ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NOTIFICATION_ID,notification)
   TelegramRuntime.start(applicationContext)
-  scope.launch{
+  if(monitorJob?.isActive!=true)monitorJob=scope.launch{
    TelegramRuntime.incomingMessages.collect{message->
     for(scenario in loadScenarios()){
      if(!scenario.optBoolean("enabled",false))continue
@@ -49,10 +50,10 @@ class ClickoraMonitorService:Service(){
       if(exact)it.buttonText.equals(buttonNeedle,!sensitive) else contains(it.buttonText,buttonNeedle,sensitive)
      }
      if(candidates.isEmpty())continue
-     if(scenario.optBoolean("clickOnce",true)&&!clicked.add(key))continue
      val cooldown=scenario.optLong("cooldownMs",0L).coerceIn(0L,3600000L)
      val now=System.currentTimeMillis()
      if(cooldown>0L&&now-(lastClickAt[id]?:0L)<cooldown)continue
+     if(scenario.optBoolean("clickOnce",true)&&!clicked.add(key))continue
      val delayMs=scenario.optLong("delayMs",0L).coerceIn(0L,30000L)
      if(delayMs>0)delay(delayMs)
      try{
@@ -89,7 +90,7 @@ class ClickoraMonitorService:Service(){
   return NotificationCompat.Builder(this,CHANNEL_ID).setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle("Clickora активна").setContentText(text).setContentIntent(open).setOngoing(true).addAction(0,"Остановить",stop).setCategory(NotificationCompat.CATEGORY_SERVICE).build()
  }
  private fun updateNotification(text:String){getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,buildNotification(text))}
- override fun onDestroy(){job.cancel();super.onDestroy()}
+ override fun onDestroy(){monitorJob?.cancel();job.cancel();super.onDestroy()}
  companion object{
   const val ACTION_START="com.clickora.app.MONITOR_START"
   const val ACTION_STOP="com.clickora.app.MONITOR_STOP"
