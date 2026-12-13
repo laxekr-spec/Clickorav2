@@ -329,47 +329,54 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun GoogleSmsPage(p:Palette,refresh:Int,onRefresh:()->Unit){
  val context=LocalContext.current
- var permitted by remember{mutableStateOf(ContextCompat.checkSelfPermission(context,Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)}
- var stats by remember{mutableStateOf(SmsStatsSnapshot())}
+ var stats by remember{mutableStateOf(SmsStatsReader.read(context))}
+ var sent by remember{mutableStateOf(stats.sent.toString())}
+ var delivered by remember{mutableStateOf(stats.delivered.toString())}
+ var failed by remember{mutableStateOf(stats.failed.toString())}
+ var unknown by remember{mutableStateOf(stats.unknown.toString())}
+ var threads by remember{mutableStateOf(stats.threads.toString())}
+ var todaySent by remember{mutableStateOf(stats.todaySent.toString())}
+ var todayDelivered by remember{mutableStateOf(stats.todayDelivered.toString())}
+ var todayFailed by remember{mutableStateOf(stats.todayFailed.toString())}
+ var todayUnknown by remember{mutableStateOf(stats.todayUnknown.toString())}
+ var todayThreads by remember{mutableStateOf(stats.todayThreads.toString())}
  var scheduleLabel by remember{mutableStateOf("")}
-  val notificationPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->scheduleLabel=if(granted)"Уведомления разрешены" else "Уведомления запрещены — отчёт сохранится локально"}
- val permissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->permitted=granted;if(granted)onRefresh()}
- LaunchedEffect(permitted,refresh){if(permitted)stats=withContext(Dispatchers.IO){SmsStatsReader.read(context)}}
+ val notificationPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->scheduleLabel=if(granted)"Уведомления разрешены" else "Уведомления запрещены — отчёт сохранится локально"}
+ LaunchedEffect(refresh){stats=SmsStatsReader.read(context)}
+ fun number(value:String)=value.toIntOrNull()?.coerceAtLeast(0)?:0
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Text("Google SMS",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
-  Text("Считает SMS из системной базы Android. Текст сообщений не читается. RCS-чаты Google Messages не входят в системную SMS-базу.",fontSize=12.sp,color=Muted)
-  if(!permitted){
-   Surface(color=p.panel,shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Icon(Icons.Rounded.Sms,contentDescription=null,tint=p.glow,modifier=Modifier.size(32.dp));Text("Нужен доступ к SMS",color=p.fg,fontWeight=FontWeight.Bold);Text("Разрешение READ_SMS используется только для подсчёта отправленных сообщений, статусов и количества диалогов.",color=Muted,fontSize=12.sp);Button(onClick={permissionLauncher.launch(Manifest.permission.READ_SMS)},colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Text("Разрешить доступ")}}}
-  }else{
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-    SmsMetric(p,"Отправлено",stats.sent.toString(),Icons.Rounded.Send,Modifier.weight(1f))
-    SmsMetric(p,"Доставлено",stats.delivered.toString(),Icons.Rounded.DoneAll,Modifier.weight(1f))
-   }
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-    SmsMetric(p,"Не доставлено",stats.failed.toString(),Icons.Rounded.ErrorOutline,Modifier.weight(1f))
-    SmsMetric(p,"Без отчёта",stats.unknown.toString(),Icons.Rounded.HourglassEmpty,Modifier.weight(1f))
-   }
-   SmsMetric(p,"Диалогов с отправкой · всего",stats.threads.toString(),Icons.Rounded.Forum,Modifier.fillMaxWidth())
-    SmsMetric(p,"Новых диалогов сегодня",stats.todayThreads.toString(),Icons.Rounded.MarkChatUnread,Modifier.fillMaxWidth())
-   Text("Сегодня: ${stats.todaySent} отправлено · ${stats.todayDelivered} подтверждено · ${stats.todayFailed} ошибок · ${stats.todayUnknown} без отчёта",color=p.fg,fontSize=12.sp)
-   Text("Статус доставки доступен только если оператор и устройство передали отчёт. «Без отчёта» не означает, что SMS не дошло.",color=Muted,fontSize=11.sp)
-   if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){OutlinedButton(onClick={notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Notifications,null);Spacer(Modifier.width(7.dp));Text("Разрешить уведомления")}}
-    OutlinedButton(onClick=onRefresh,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Refresh,null);Spacer(Modifier.width(7.dp));Text("Обновить статистику")}
-   Button(onClick={
-    val now=java.util.Calendar.getInstance()
-    TimePickerDialog(context,{_,hour,minute->
-     SmsReportScheduler.schedule(context,hour,minute)
-     scheduleLabel="Ежедневный отчёт запланирован на %02d:%02d".format(hour,minute)
-    },now.get(java.util.Calendar.HOUR_OF_DAY),now.get(java.util.Calendar.MINUTE),true).show()
-   },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Schedule,null);Spacer(Modifier.width(7.dp));Text("Настроить отчёт в конце дня")}
-   if(scheduleLabel.isNotBlank())Text(scheduleLabel,color=p.glow,fontSize=12.sp)
-   Text("Ежедневный отчёт содержит только агрегированные числа. Скриншоты личных чатов не создаются.",color=Muted,fontSize=10.sp)
+  Text("Официальной синхронизации Google Messages через Google-аккаунт для сторонних приложений нет. Здесь можно хранить введённые вручную показатели и получать отчёты.",fontSize=12.sp,color=Muted)
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SmsMetric(p,"Отправлено",stats.sent.toString(),Icons.Rounded.Send,Modifier.weight(1f));SmsMetric(p,"Доставлено",stats.delivered.toString(),Icons.Rounded.DoneAll,Modifier.weight(1f))}
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SmsMetric(p,"Ошибки",stats.failed.toString(),Icons.Rounded.ErrorOutline,Modifier.weight(1f));SmsMetric(p,"Без отчёта",stats.unknown.toString(),Icons.Rounded.HourglassEmpty,Modifier.weight(1f))}
+  SmsMetric(p,"Диалогов всего",stats.threads.toString(),Icons.Rounded.Forum,Modifier.fillMaxWidth())
+  Text("ОБЩАЯ СТАТИСТИКА",color=p.glow,fontWeight=FontWeight.Bold,fontSize=12.sp)
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(sent,{sent=it.filter(Char::isDigit)},modifier=Modifier.weight(1f),label={Text("Отправлено")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(delivered,{delivered=it.filter(Char::isDigit)},modifier=Modifier.weight(1f),label={Text("Доставлено")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))}
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(failed,{failed=it.filter(Char::isDigit)},modifier=Modifier.weight(1f),label={Text("Ошибки")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(unknown,{unknown=it.filter(Char::isDigit)},modifier=Modifier.weight(1f),label={Text("Без отчёта")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))}
+  OutlinedTextField(threads,{threads=it.filter(Char::isDigit)},modifier=Modifier.fillMaxWidth(),label={Text("Диалогов всего")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+  Text("ЗА СЕГОДНЯ",color=p.glow,fontWeight=FontWeight.Bold,fontSize=12.sp)
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(todaySent,{todaySent=it.filter(Char::isDigit)},modifier=Modifier.weight(1f),label={Text("Отправлено")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(todayDelivered,{todayDelivered=it.filter(Char::isDigit)},modifier=Modifier.weight(1f),label={Text("Доставлено")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))}
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(todayFailed,{todayFailed=it.filter(Char::isDigit)},modifier=Modifier.weight(1f),label={Text("Ошибки")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(todayUnknown,{todayUnknown=it.filter(Char::isDigit)},modifier=Modifier.weight(1f),label={Text("Без отчёта")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))}
+  OutlinedTextField(todayThreads,{todayThreads=it.filter(Char::isDigit)},modifier=Modifier.fillMaxWidth(),label={Text("Новых диалогов")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+  Button(onClick={
+   stats=SmsStatsSnapshot(number(sent),number(delivered),number(failed),number(unknown),number(threads),number(todaySent),number(todayDelivered),number(todayFailed),number(todayUnknown),number(todayThreads))
+   SmsStatsReader.save(context,stats);onRefresh()
+  },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Save,null);Spacer(Modifier.width(7.dp));Text("Сохранить статистику")}
+  if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+   OutlinedButton(onClick={notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)},modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.Notifications,null);Spacer(Modifier.width(7.dp));Text("Разрешить уведомления")}
   }
+  Button(onClick={
+   val now=java.util.Calendar.getInstance()
+   TimePickerDialog(context,{_,hour,minute->SmsReportScheduler.schedule(context,hour,minute);scheduleLabel="Ежедневный отчёт: %02d:%02d".format(hour,minute)},now.get(java.util.Calendar.HOUR_OF_DAY),now.get(java.util.Calendar.MINUTE),true).show()
+  },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Schedule,null);Spacer(Modifier.width(7.dp));Text("Настроить ежедневный отчёт")}
+  if(scheduleLabel.isNotBlank())Text(scheduleLabel,color=p.glow,fontSize=12.sp)
+  Text("Данные вводятся вручную: приложение не читает SMS, RCS или содержимое чатов Google Messages. Неофициальные методы доступа не используются.",color=Muted,fontSize=10.sp)
  }
 }
 @Composable private fun SmsMetric(p:Palette,label:String,value:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier){
  Row(modifier.background(p.panel,RoundedCornerShape(15.dp)).padding(14.dp),verticalAlignment=Alignment.CenterVertically){Icon(icon,null,tint=p.glow,modifier=Modifier.size(22.dp));Spacer(Modifier.width(10.dp));Column{Text(value,color=p.fg,fontSize=20.sp,fontWeight=FontWeight.Bold);Text(label,color=Muted,fontSize=10.sp)}}
 }
+
 @Composable private fun CalculatorPage(p:Palette){
  var first by remember{mutableStateOf("")};var second by remember{mutableStateOf("")};var result by remember{mutableStateOf("—")};var operation by remember{mutableStateOf("+")}
  fun calculate(){val a=first.replace(',','.').toDoubleOrNull();val b=second.replace(',','.').toDoubleOrNull();result=if(a==null||b==null)"Проверь числа" else when(operation){"+"->(a+b).toString(); "−"->(a-b).toString(); "×"->(a*b).toString(); "÷"->if(b==0.0)"На ноль делить нельзя" else (a/b).toString();else->"—"}}
