@@ -20,6 +20,7 @@ class ClickoraMonitorService:Service(){
  private val scope=CoroutineScope(job+Dispatchers.IO)
  private val clicked=ConcurrentHashMap.newKeySet<String>()
  private val clickCounts=ConcurrentHashMap<String,Int>()
+ private val lastClickAt=ConcurrentHashMap<String,Long>()
  override fun onBind(intent:Intent?):IBinder?=null
  override fun onCreate(){super.onCreate();createChannel()}
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
@@ -49,11 +50,15 @@ class ClickoraMonitorService:Service(){
      }
      if(candidates.isEmpty())continue
      if(scenario.optBoolean("clickOnce",true)&&!clicked.add(key))continue
+     val cooldown=scenario.optLong("cooldownMs",0L).coerceIn(0L,3600000L)
+     val now=System.currentTimeMillis()
+     if(cooldown>0L&&now-(lastClickAt[id]?:0L)<cooldown)continue
      val delayMs=scenario.optLong("delayMs",0L).coerceIn(0L,30000L)
      if(delayMs>0)delay(delayMs)
      try{
       TelegramRuntime.clickCallback(candidates.first())
       clickCounts[id]=(clickCounts[id]?:0)+1
+      lastClickAt[id]=System.currentTimeMillis()
       updateNotification("Нажато: "+candidates.first().buttonText)
      }catch(e:Exception){updateNotification("Ошибка callback: "+(e.message?.take(90)?:"неизвестно"))}
     }

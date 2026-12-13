@@ -64,7 +64,7 @@ object TelegramRuntime {
   val apiId=credentials.first.toIntOrNull()
   if(apiId==null){mutableState.value=TelegramUiState(status="Некорректный API ID");return}
   try {
-   val dir=File(context.applicationContext.filesDir,"tdlib/accounts/$id").apply{mkdirs()}
+   val dir=File(context.applicationContext.filesDir,if(id=="primary")"tdlib" else "tdlib/accounts/$id").apply{mkdirs()}
    val td=TdClient(filesDir=dir.absolutePath,verbosityLevel=1,apiId=apiId,apiHash=credentials.second)
    val s=AccountSession(id,td);sessions[id]=s
    scope.launch {
@@ -74,6 +74,7 @@ object TelegramRuntime {
        is TdApi.UpdateAuthorizationState -> handleAuthorization(s,u.authorizationState)
        is TdApi.UpdateNewMessage -> {val m=u.message;incoming.emit(ChatMessage(id,m.chatId,m.id,messageText(m),m.isOutgoing,m.date,callbackLabels(m)))}
        is TdApi.UpdateMessageContent -> refreshMessageEvent(s,u.chatId,u.messageId)
+       is TdApi.UpdateMessageEdited -> refreshMessageEvent(s,u.chatId,u.messageId)
        is TdApi.UpdateFile -> if(u.file.id==s.avatarFileId&&u.file.local.isDownloadingCompleted){s.profile=s.profile.copy(photoPath=u.file.local.path);publishAccounts()}
       }
      }
