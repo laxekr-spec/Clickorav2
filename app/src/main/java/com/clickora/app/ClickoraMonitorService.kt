@@ -29,44 +29,51 @@ class ClickoraMonitorService:Service(){
   val notification=buildNotification("Подключаем Telegram и запускаем мониторинг")
   if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION_ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NOTIFICATION_ID,notification)
   TelegramRuntime.start(applicationContext)
-  if(monitorJob?.isActive!=true)monitorJob=scope.launch{
-   TelegramRuntime.incomingMessages.collect{message->
-    for(scenario in loadScenarios()){
+  if(monitorJob?.isActive!=true)monitorJob=scope.launch{TelegramRuntime.incomingMessages.collect{message->processMessage(message)}}
+  scope.launch{
+   delay(1500)
+   for(scenario in loadScenarios()){
+    try{
      if(!scenario.optBoolean("enabled",false))continue
-     val account=scenario.optString("accountId","primary")
-     val chatId=scenario.optLong("chatId",0L)
-     if(account!=message.accountId||chatId!=message.chatId||message.outgoing)continue
-     if(!matches(message.text,scenario.optString("messageText",""),scenario))continue
-     val buttonNeedle=scenario.optString("buttonText","")
-     val exact=scenario.optBoolean("exactButton",true)
-     val sensitive=scenario.optBoolean("caseSensitive",false)
-     val maxClicks=scenario.optInt("maxClicks",1).coerceIn(1,1000)
-     val id=scenario.optString("id",account+":"+chatId+":"+buttonNeedle)
-     if((clickCounts[id]?:0)>=maxClicks)continue
-     val key=id+":"+message.messageId
-     if(scenario.optBoolean("clickOnce",true)&&clicked.contains(key))continue
-     val m=TelegramRuntime.getMessage(account,chatId,message.messageId)?:continue
-     val candidates=TelegramRuntime.callbackButtons(account,m).filter{
-      if(exact)it.buttonText.equals(buttonNeedle,!sensitive) else contains(it.buttonText,buttonNeedle,sensitive)
-     }
-     if(candidates.isEmpty())continue
-     val cooldown=scenario.optLong("cooldownMs",0L).coerceIn(0L,3600000L)
-     val now=System.currentTimeMillis()
-     if(cooldown>0L&&now-(lastClickAt[id]?:0L)<cooldown)continue
-     if(scenario.optBoolean("clickOnce",true)&&!clicked.add(key))continue
-     val delayMs=scenario.optLong("delayMs",0L).coerceIn(0L,30000L)
-     if(delayMs>0)delay(delayMs)
-     try{
-      TelegramRuntime.clickCallback(candidates.first())
-      clickCounts[id]=(clickCounts[id]?:0)+1
-      lastClickAt[id]=System.currentTimeMillis()
-      updateNotification("Нажато: "+candidates.first().buttonText)
-     }catch(e:Exception){if(scenario.optBoolean("clickOnce",true))clicked.remove(key);updateNotification("Ошибка callback: "+(e.message?.take(90)?:"неизвестно"))}
-    }
+     val account=scenario.optString("accountId","primary");val chatId=scenario.optLong("chatId",0L)
+     TelegramRuntime.recentMessages(account,chatId,30).forEach{m->if(!m.isOutgoing)processMessage(ChatMessage(account,m.chatId,m.id,messageTextForScan(m),m.isOutgoing,m.date,emptyList()))}
+    }catch(e:Exception){recordStatus("История не проверена: "+(e.message?:"ошибка"))}
    }
   }
   return START_STICKY
  }
+ private suspend fun processMessage(message:ChatMessage){
+  if(message.outgoing)return
+  for(scenario in loadScenarios()){
+   if(!scenario.optBoolean("enabled",false))continue
+   val account=scenario.optString("accountId","primary");val chatId=scenario.optLong("chatId",0L)
+   if(account!=message.accountId||chatId!=message.chatId)continue
+   if(!matches(message.text,scenario.optString("messageText",""),scenario))continue
+   val buttonNeedle=scenario.optString("buttonText","");val exact=scenario.optBoolean("exactButton",true);val sensitive=scenario.optBoolean("caseSensitive",false)
+   val maxClicks=scenario.optInt("maxClicks",1).coerceIn(1,1000);val id=scenario.optString("id",account+":"+chatId+":"+buttonNeedle)
+   val economy=getSharedPreferences("clickora_economy",Context.MODE_PRIVATE);val clickCount=economy.getInt("clicks_"+id,0)
+   if(clickCount>=maxClicks)continue
+   val key=id+":"+message.messageId
+   if(scenario.optBoolean("clickOnce",true)&&clicked.contains(key))continue
+   val m=TelegramRuntime.getMessage(account,chatId,message.messageId)
+   if(m==null){recordStatus("Сообщение не найдено в TDLib");continue}
+   val candidates=TelegramRuntime.callbackButtons(account,m).filter{if(exact)it.buttonText.equals(buttonNeedle,!sensitive) else contains(it.buttonText,buttonNeedle,sensitive)}
+   if(candidates.isEmpty()){recordStatus("Совпало сообщение, но callback «"+buttonNeedle+"» не найден");continue}
+   val cooldown=scenario.optLong("cooldownMs",0L).coerceIn(0L,3600000L);val now=System.currentTimeMillis()
+   if(cooldown>0L&&now-(lastClickAt[id]?:0L)<cooldown)continue
+   if(scenario.optBoolean("clickOnce",true)&&!clicked.add(key))continue
+   val delayMs=scenario.optLong("delayMs",0L).coerceIn(0L,30000L);if(delayMs>0)delay(delayMs)
+   try{
+    val result=TelegramRuntime.clickCallback(candidates.first())
+    val newCount=clickCount+1;val total=economy.getInt("total_clicks",0)+1;var balance=economy.getInt("balance",0)
+    if(total%10==0)balance+=10
+    economy.edit().putInt("clicks_"+id,newCount).putInt("total_clicks",total).putInt("balance",balance).putString("last_status","Успешно: "+candidates.first().buttonText+" · "+result).apply()
+    lastClickAt[id]=System.currentTimeMillis();recordStatus("Callback «"+candidates.first().buttonText+"»: "+result);updateNotification("Нажато: "+candidates.first().buttonText)
+   }catch(e:Exception){if(scenario.optBoolean("clickOnce",true))clicked.remove(key);recordStatus("Ошибка callback: "+(e.message?:"неизвестно"));updateNotification("Ошибка callback: "+(e.message?.take(90)?:"неизвестно"))}
+  }
+ }
+ private fun recordStatus(value:String){getSharedPreferences("clickora_economy",Context.MODE_PRIVATE).edit().putString("last_status",value).apply()}
+ private fun messageTextForScan(m:org.drinkless.tdlib.TdApi.Message):String=when(val c=m.content){is org.drinkless.tdlib.TdApi.MessageText->c.text.text;is org.drinkless.tdlib.TdApi.MessagePhoto->c.caption.text;is org.drinkless.tdlib.TdApi.MessageVideo->c.caption.text;is org.drinkless.tdlib.TdApi.MessageDocument->c.caption.text;else->""}
  private fun loadScenarios():List<JSONObject>{
   val raw=getSharedPreferences("clickora_monitor",Context.MODE_PRIVATE).getString("scenarios","[]")?:"[]"
   return try{val a=org.json.JSONArray(raw);(0 until a.length()).map{a.getJSONObject(it)}}catch(_:Exception){emptyList()}

@@ -146,11 +146,15 @@ object TelegramRuntime {
  }
  suspend fun clickCallback(b:CallbackButtonInfo):String {
   val a=requireClient(b.accountId.ifBlank{mutableActive.value}).send(TdApi.GetCallbackQueryAnswer(b.chatId,b.messageId,TdApi.CallbackQueryPayloadData(b.payload))) as? TdApi.CallbackQueryAnswer
-  return a?.text?.takeIf{it.isNotBlank()}?:"Callback отправлен Telegram"
+  return when {a==null->"TDLib не вернула ответ callback";a.url.isNotBlank()->"Callback принят. Бот вернул ссылку: "+a.url;a.text.isNotBlank()->if(a.showAlert)"Ответ бота: "+a.text else "Ответ бота: "+a.text;else->"Telegram принял callback; бот не прислал текстовый ответ"}
  }
  suspend fun chatHistory(chatId:Long,accountId:String=mutableActive.value,limit:Int=60):List<ChatMessage>{
   val h=requireClient(accountId).send(TdApi.GetChatHistory(chatId,0L,0,limit.coerceIn(1,100),false)) as? TdApi.Messages?:return emptyList()
   return h.messages.reversed().map{ChatMessage(accountId,it.chatId,it.id,messageText(it),it.isOutgoing,it.date,callbackLabels(it))}
+ }
+ suspend fun recentMessages(accountId:String,chatId:Long,limit:Int=30):List<TdApi.Message>{
+  val h=requireClient(accountId).send(TdApi.GetChatHistory(chatId,0L,0,limit.coerceIn(1,100),false)) as? TdApi.Messages?:return emptyList()
+  return h.messages.toList()
  }
  suspend fun getMessage(accountId:String,chatId:Long,messageId:Long):TdApi.Message?=requireClient(accountId).send(TdApi.GetMessage(chatId,messageId)) as? TdApi.Message
  suspend fun sendText(chatId:Long,text:String,accountId:String=mutableActive.value){
