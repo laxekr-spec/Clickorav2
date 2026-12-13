@@ -77,7 +77,7 @@ class MainActivity:ComponentActivity(){
    var botInput by remember{mutableStateOf("")};var botSearch by remember{mutableStateOf("")}
    var messageNeedle by remember{mutableStateOf(prefs.getString("message_filter","")?:"")}
    var buttonNeedle by remember{mutableStateOf(prefs.getString("button_filter","")?:"")}
-   var interval by remember{mutableIntStateOf(prefs.getInt("interval",5))}
+   var interval by remember{mutableIntStateOf(prefs.getInt("interval",1))}
    var enabled by remember{mutableStateOf(prefs.getBoolean("monitor_running",false))}
    var scenarioEnabled by remember{mutableStateOf(prefs.getBoolean("scenario_enabled",true))}
    var backgroundWork by remember{mutableStateOf(prefs.getBoolean("background_work",true))}
@@ -100,7 +100,13 @@ class MainActivity:ComponentActivity(){
    fun log(s:String){logs=(listOf(s)+logs).take(100)}
    LaunchedEffect(bots){prefs.edit().putString("bots",saveBots(bots)).apply()}
    LaunchedEffect(activeAccountId,bots){val saved=prefs.getLong("selected_bot_$activeAccountId",0L);if(accountBots.none{it.chatId==saved})selected=accountBots.firstOrNull()?.chatId?:0L else selected=saved}
-   LaunchedEffect(selected,activeAccountId){prefs.edit().putLong("selected_bot_$activeAccountId",selected).apply()}
+   LaunchedEffect(selected,activeAccountId){
+    prefs.edit().putLong("selected_bot_$activeAccountId",selected).apply()
+    if(selected!=0L){
+     val saved=try{val arr=JSONArray(getSharedPreferences("clickora_monitor",MODE_PRIVATE).getString("scenarios","[]")?:"[]");(0 until arr.length()).map{arr.getJSONObject(it)}.firstOrNull{it.optString("id")==activeAccountId+":"+selected}}catch(_:Exception){null}
+     if(saved!=null){messageNeedle=saved.optString("messageText","");buttonNeedle=saved.optString("buttonText","");matchMode=saved.optString("matchMode","contains");caseSensitive=saved.optBoolean("caseSensitive",false);exactButton=saved.optBoolean("exactButton",true);clickOnce=saved.optBoolean("clickOnce",true);maxClicks=saved.optInt("maxClicks",1000);delayMs=saved.optInt("delayMs",0);interval=(saved.optLong("cooldownMs",1000L)/1000L).toInt().coerceIn(0,60);scenarioEnabled=saved.optBoolean("enabled",false)}
+    }
+   }
    LaunchedEffect(selected){prefs.edit().putLong("selected_bot",selected).apply()}
    LaunchedEffect(messageNeedle){prefs.edit().putString("message_filter",messageNeedle).apply()}
    LaunchedEffect(buttonNeedle){prefs.edit().putString("button_filter",buttonNeedle).apply()}
@@ -113,7 +119,7 @@ class MainActivity:ComponentActivity(){
    LaunchedEffect(maxClicks){prefs.edit().putInt("max_clicks",maxClicks).apply()}
    LaunchedEffect(delayMs){prefs.edit().putInt("delay_ms",delayMs).apply()}
    LaunchedEffect(backgroundWork){prefs.edit().putBoolean("background_work",backgroundWork).apply()}
-   LaunchedEffect(Unit){if(SecureTelegramCredentials.hasSaved(this@MainActivity))TelegramRuntime.start(this@MainActivity)}
+   LaunchedEffect(Unit){if(SecureTelegramCredentials.hasSaved(this@MainActivity))TelegramRuntime.start(this@MainActivity);if(prefs.getBoolean("monitor_running",false))ClickoraMonitorService.start(this@MainActivity)}
    LaunchedEffect(activeAccountId,selected,tg.authorized){
     if(selected!=0L&&tg.authorized){
      try {
@@ -212,7 +218,7 @@ class MainActivity:ComponentActivity(){
   OutlinedTextField(message,onMessage,modifier=Modifier.fillMaxWidth(),label={Text("Сообщение")},placeholder={Text("Нажмите эту кнопку!")},shape=RoundedCornerShape(15.dp))
   OutlinedTextField(button,onButton,modifier=Modifier.fillMaxWidth(),label={Text("Callback-кнопка")},placeholder={Text("Получить награду")},shape=RoundedCornerShape(15.dp))
   Text("Пауза между нажатиями: ${interval} сек.",color=p.fg,fontWeight=FontWeight.Medium)
-  Slider(value=interval.toFloat(),onValueChange={onInterval(it.toInt().coerceIn(1,60))},valueRange=1f..60f,steps=58,colors=SliderDefaults.colors(thumbColor=p.glow,activeTrackColor=p.accent))
+  Slider(value=interval.toFloat(),onValueChange={onInterval(it.toInt().coerceIn(0,60))},valueRange=0f..60f,steps=59,colors=SliderDefaults.colors(thumbColor=p.glow,activeTrackColor=p.accent))
   Text("Режим совпадения сообщения",color=p.fg,fontWeight=FontWeight.SemiBold)
   Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("contains" to "Содержит","exact" to "Точно","regex" to "Regex").forEach{(key,label)->FilterChip(selected=matchMode==key,onClick={onMatchMode(key)},label={Text(label)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=p.accent.copy(alpha=.25f),selectedLabelColor=p.glow))}}
   ToggleRow(p,"Учитывать регистр",caseSensitive,onCaseSensitive);ToggleRow(p,"Точное совпадение кнопки",exactButton,onExactButton);ToggleRow(p,"Не нажимать повторно на сообщение",clickOnce,onClickOnce)
