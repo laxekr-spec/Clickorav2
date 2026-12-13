@@ -8,7 +8,7 @@ import java.io.File
 
 data class TelegramUiState(val status:String="Не подключено",val needsPhone:Boolean=false,val needsCode:Boolean=false,val needsPassword:Boolean=false,val authorized:Boolean=false)
 data class BotEntry(val chatId:Long,val username:String,val title:String)
-data class CallbackButtonInfo(val chatId:Long,val messageId:Int,val messageText:String,val buttonText:String,val payload:ByteArray)
+data class CallbackButtonInfo(val chatId:Long,val messageId:Long,val messageText:String,val buttonText:String,val payload:ByteArray)
 
 object TelegramRuntime {
  private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
@@ -33,7 +33,7 @@ object TelegramRuntime {
     is TdApi.AuthorizationStateReady -> mutableState.value=TelegramUiState(status="Telegram подключён",authorized=true)
     is TdApi.AuthorizationStateLoggingOut -> mutableState.value=TelegramUiState(status="Выход из Telegram…")
     is TdApi.AuthorizationStateClosing -> mutableState.value=TelegramUiState(status="Закрываем соединение…")
-    is TdApi.AuthorizationStateClosed -> mutableState.value=TelegramUiState(status="Соединение закрыто")
+    is TdApi.AuthorizationStateClosed -> {client=null;mutableState.value=TelegramUiState(status="Соединение закрыто")}
    } } }
    scope.launch(Dispatchers.IO){try{td.init()}catch(e:Exception){mutableState.value=TelegramUiState(status=e.message?:"Ошибка запуска TDLib")}}
   } catch(e:Throwable){client=null;mutableState.value=TelegramUiState(status=e.message?:"Не удалось загрузить TDLib")}
@@ -52,7 +52,7 @@ object TelegramRuntime {
  }
  suspend fun findCallbackButtons(bot:BotEntry,messageNeedle:String,buttonNeedle:String):List<CallbackButtonInfo>{
   val td=requireClient()
-  val history=td.send(TdApi.GetChatHistory(bot.chatId,0,0,40)) as? TdApi.Messages ?: return emptyList()
+  val history=td.send(TdApi.GetChatHistory(bot.chatId,0L,0,40,false)) as? TdApi.Messages ?: return emptyList()
   val mf=messageNeedle.trim(); val bf=buttonNeedle.trim()
   return history.messages.flatMap { m ->
    val text=when(val c=m.content){
@@ -66,7 +66,7 @@ object TelegramRuntime {
    val markup=m.replyMarkup as? TdApi.ReplyMarkupInlineKeyboard ?: return@flatMap emptyList()
    markup.rows.flatMap { row -> row.filter { b ->
     b.type is TdApi.InlineKeyboardButtonTypeCallback && (bf.isEmpty()||b.text.contains(bf,true))
-   }.map { b -> CallbackButtonInfo(m.chatId,m.id,text,b.text,(b.type as TdApi.InlineKeyboardButtonTypeCallback).data) } }
+   }.map { b -> CallbackButtonInfo(m.chatId,m.id.toLong(),text,b.text,(b.type as TdApi.InlineKeyboardButtonTypeCallback).data) } }
   }
  }
  suspend fun clickCallback(button:CallbackButtonInfo):String {
