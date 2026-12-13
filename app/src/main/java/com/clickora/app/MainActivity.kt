@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -329,7 +331,7 @@ class MainActivity:ComponentActivity(){
  var scheduleLabel by remember{mutableStateOf("")}
   val notificationPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->scheduleLabel=if(granted)"Уведомления разрешены" else "Уведомления запрещены — отчёт сохранится локально"}
  val permissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->permitted=granted;if(granted)onRefresh()}
- LaunchedEffect(permitted,refresh){if(permitted)stats=SmsStatsReader.read(context)}
+ LaunchedEffect(permitted,refresh){if(permitted)stats=withContext(Dispatchers.IO){SmsStatsReader.read(context)}}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Text("Google SMS",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
   Text("Считает SMS из системной базы Android. Текст сообщений не читается. RCS-чаты Google Messages не входят в системную SMS-базу.",fontSize=12.sp,color=Muted)
