@@ -28,7 +28,12 @@ class ClickoraMonitorService:Service(){
   val notification=buildNotification("Подключаем Telegram и запускаем мониторинг")
   if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION_ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NOTIFICATION_ID,notification)
   TelegramRuntime.start(applicationContext)
-  if(monitorJob?.isActive!=true)monitorJob=scope.launch{TelegramRuntime.incomingMessages.collect{message->processMessage(message)}}
+  if(monitorJob?.isActive!=true)monitorJob=scope.launch{
+   TelegramRuntime.incomingMessages.collect{message->
+    try{processMessage(message)}
+    catch(e:Exception){recordStatus("Ошибка обработки нового сообщения: "+(e.message?:"неизвестно"));updateNotification("Ошибка обработки сообщения")}
+   }
+  }
   return START_STICKY
  }
  private suspend fun processMessage(message:ChatMessage){
@@ -38,7 +43,7 @@ class ClickoraMonitorService:Service(){
    val account=scenario.optString("accountId","primary");val chatId=scenario.optLong("chatId",0L)
    if(account!=message.accountId||chatId!=message.chatId)continue
    if(!matches(message.text,scenario.optString("messageText",""),scenario))continue
-   val buttonNeedle=scenario.optString("buttonText","");val exact=scenario.optBoolean("exactButton",true);val sensitive=scenario.optBoolean("caseSensitive",false)
+   val buttonNeedle=scenario.optString("buttonText","");if(buttonNeedle.isBlank())continue;val exact=scenario.optBoolean("exactButton",true);val sensitive=scenario.optBoolean("caseSensitive",false)
    val maxClicks=scenario.optInt("maxClicks",1000).coerceIn(0,100000);val id=scenario.optString("id",account+":"+chatId+":"+buttonNeedle)
    val stats=getSharedPreferences("clickora_monitor_stats",Context.MODE_PRIVATE);val clickCount=stats.getInt("clicks_"+id,0)
    if(maxClicks>0&&clickCount>=maxClicks)continue
