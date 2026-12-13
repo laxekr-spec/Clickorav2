@@ -19,8 +19,7 @@ class ClickoraMonitorService:Service(){
  private val job=SupervisorJob()
  private val scope=CoroutineScope(job+Dispatchers.IO)
  private val clicked=ConcurrentHashMap.newKeySet<String>()
- private val clickCounts=ConcurrentHashMap<String,Int>()
- private val lastClickAt=ConcurrentHashMap<String,Long>()
+  private val lastClickAt=ConcurrentHashMap<String,Long>()
  private var monitorJob:Job?=null
  override fun onBind(intent:Intent?):IBinder?=null
  override fun onCreate(){super.onCreate();createChannel()}
@@ -30,17 +29,6 @@ class ClickoraMonitorService:Service(){
   if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION_ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NOTIFICATION_ID,notification)
   TelegramRuntime.start(applicationContext)
   if(monitorJob?.isActive!=true)monitorJob=scope.launch{TelegramRuntime.incomingMessages.collect{message->processMessage(message)}}
-  scope.launch{
-   delay(1500)
-   for(scenario in loadScenarios()){
-    try{
-     if(!scenario.optBoolean("enabled",false))continue
-     val account=scenario.optString("accountId","primary");val chatId=scenario.optLong("chatId",0L)
-     if(!TelegramRuntime.awaitReady(account,30000)){recordStatus("Telegram аккаунт "+account+" ещё не авторизован");continue}
-     TelegramRuntime.recentMessages(account,chatId,30).forEach{m->if(!m.isOutgoing)processMessage(ChatMessage(account,m.chatId,m.id,messageTextForScan(m),m.isOutgoing,m.date,emptyList()))}
-    }catch(e:Exception){recordStatus("История не проверена: "+(e.message?:"ошибка"))}
-   }
-  }
   return START_STICKY
  }
  private suspend fun processMessage(message:ChatMessage){
@@ -51,9 +39,9 @@ class ClickoraMonitorService:Service(){
    if(account!=message.accountId||chatId!=message.chatId)continue
    if(!matches(message.text,scenario.optString("messageText",""),scenario))continue
    val buttonNeedle=scenario.optString("buttonText","");val exact=scenario.optBoolean("exactButton",true);val sensitive=scenario.optBoolean("caseSensitive",false)
-   val maxClicks=scenario.optInt("maxClicks",1).coerceIn(1,1000);val id=scenario.optString("id",account+":"+chatId+":"+buttonNeedle)
-   val economy=getSharedPreferences("clickora_economy",Context.MODE_PRIVATE);val clickCount=economy.getInt("clicks_"+id,0)
-   if(clickCount>=maxClicks)continue
+   val maxClicks=scenario.optInt("maxClicks",1000).coerceIn(0,100000);val id=scenario.optString("id",account+":"+chatId+":"+buttonNeedle)
+   val stats=getSharedPreferences("clickora_monitor_stats",Context.MODE_PRIVATE);val clickCount=stats.getInt("clicks_"+id,0)
+   if(maxClicks>0&&clickCount>=maxClicks)continue
    val key=id+":"+message.messageId
    if(scenario.optBoolean("clickOnce",true)&&clicked.contains(key))continue
    val m=TelegramRuntime.getMessage(account,chatId,message.messageId)
@@ -66,15 +54,13 @@ class ClickoraMonitorService:Service(){
    val delayMs=scenario.optLong("delayMs",0L).coerceIn(0L,30000L);if(delayMs>0)delay(delayMs)
    try{
     val result=TelegramRuntime.clickCallback(candidates.first())
-    val newCount=clickCount+1;val total=economy.getInt("total_clicks",0)+1;var balance=economy.getInt("balance",0)
-    if(total%10==0)balance+=10
-    economy.edit().putInt("clicks_"+id,newCount).putInt("total_clicks",total).putInt("balance",balance).putString("last_status","Успешно: "+candidates.first().buttonText+" · "+result).apply()
+    val newCount=clickCount+1;val total=stats.getInt("total_clicks",0)+1
+    stats.edit().putInt("clicks_"+id,newCount).putInt("total_clicks",total).putString("last_status","Успешно: "+candidates.first().buttonText+" · "+result).apply()
     lastClickAt[id]=System.currentTimeMillis();recordStatus("Callback «"+candidates.first().buttonText+"»: "+result);updateNotification("Нажато: "+candidates.first().buttonText)
    }catch(e:Exception){if(scenario.optBoolean("clickOnce",true))clicked.remove(key);recordStatus("Ошибка callback: "+(e.message?:"неизвестно"));updateNotification("Ошибка callback: "+(e.message?.take(90)?:"неизвестно"))}
   }
  }
- private fun recordStatus(value:String){getSharedPreferences("clickora_economy",Context.MODE_PRIVATE).edit().putString("last_status",value).apply()}
- private fun messageTextForScan(m:org.drinkless.tdlib.TdApi.Message):String=when(val c=m.content){is org.drinkless.tdlib.TdApi.MessageText->c.text.text;is org.drinkless.tdlib.TdApi.MessagePhoto->c.caption.text;is org.drinkless.tdlib.TdApi.MessageVideo->c.caption.text;is org.drinkless.tdlib.TdApi.MessageDocument->c.caption.text;else->""}
+ private fun recordStatus(value:String){getSharedPreferences("clickora_monitor_stats",Context.MODE_PRIVATE).edit().putString("last_status",value).apply()}
  private fun loadScenarios():List<JSONObject>{
   val raw=getSharedPreferences("clickora_monitor",Context.MODE_PRIVATE).getString("scenarios","[]")?:"[]"
   return try{val a=org.json.JSONArray(raw);(0 until a.length()).map{a.getJSONObject(it)}}catch(_:Exception){emptyList()}

@@ -14,7 +14,7 @@ data class TelegramAccount(val accountId:String,val telegramId:Long=0L,val first
 }
 data class BotEntry(val chatId:Long,val username:String,val title:String,val avatarPath:String?=null,val userId:Long=0L,val accountId:String="primary")
 data class CallbackButtonInfo(val chatId:Long,val messageId:Long,val messageText:String,val buttonText:String,val payload:ByteArray,val accountId:String="")
-data class ChatMessage(val accountId:String,val chatId:Long,val messageId:Long,val text:String,val outgoing:Boolean,val date:Int,val buttons:List<String> = emptyList())
+data class ChatMessage(val accountId:String,val chatId:Long,val messageId:Long,val text:String,val outgoing:Boolean,val date:Int,val buttons:List<String> = emptyList(),val imagePath:String?=null)
 private data class AccountSession(val id:String,val client:TdClient,val state:MutableStateFlow<TelegramUiState> = MutableStateFlow(TelegramUiState(status="Подключаемся…")),var profile:TelegramAccount=TelegramAccount(id),var avatarFileId:Int=0)
 
 object TelegramRuntime {
@@ -72,7 +72,7 @@ object TelegramRuntime {
      td.updates.collect { u ->
       when(u) {
        is TdApi.UpdateAuthorizationState -> handleAuthorization(s,u.authorizationState)
-       is TdApi.UpdateNewMessage -> {val m=u.message;incoming.emit(ChatMessage(id,m.chatId,m.id,messageText(m),m.isOutgoing,m.date,callbackLabels(m)))}
+       is TdApi.UpdateNewMessage -> {val m=u.message;incoming.emit(toChatMessage(s,m))}
        is TdApi.UpdateMessageContent -> refreshMessageEvent(s,u.chatId,u.messageId)
        is TdApi.UpdateMessageEdited -> refreshMessageEvent(s,u.chatId,u.messageId)
        is TdApi.UpdateFile -> if(u.file.id==s.avatarFileId&&u.file.local.isDownloadingCompleted){s.profile=s.profile.copy(photoPath=u.file.local.path);publishAccounts()}
@@ -149,8 +149,9 @@ object TelegramRuntime {
   return when {a==null->"TDLib не вернула ответ callback";a.url.isNotBlank()->"Callback принят. Бот вернул ссылку: "+a.url;a.text.isNotBlank()->if(a.showAlert)"Ответ бота: "+a.text else "Ответ бота: "+a.text;else->"Telegram принял callback; бот не прислал текстовый ответ"}
  }
  suspend fun chatHistory(chatId:Long,accountId:String=mutableActive.value,limit:Int=60):List<ChatMessage>{
-  val h=requireClient(accountId).send(TdApi.GetChatHistory(chatId,0L,0,limit.coerceIn(1,100),false)) as? TdApi.Messages?:return emptyList()
-  return h.messages.reversed().map{ChatMessage(accountId,it.chatId,it.id,messageText(it),it.isOutgoing,it.date,callbackLabels(it))}
+  val client=requireClient(accountId)
+  val h=client.send(TdApi.GetChatHistory(chatId,0L,0,limit.coerceIn(1,100),false)) as? TdApi.Messages?:return emptyList()
+  return h.messages.reversed().map{toChatMessage(client,it)}
  }
  suspend fun awaitReady(accountId:String,timeoutMs:Long=30000):Boolean {
   val session=sessions[accountId]?:return false
@@ -167,7 +168,13 @@ object TelegramRuntime {
   requireClient(accountId).send(TdApi.SendMessage(chatId,null,null,null,null,content))
  }
  private suspend fun refreshMessageEvent(s:AccountSession,chatId:Long,messageId:Long){
-  try{val m=s.client.send(TdApi.GetMessage(chatId,messageId)) as? TdApi.Message?:return;incoming.emit(ChatMessage(s.id,m.chatId,m.id,messageText(m),m.isOutgoing,m.date,callbackLabels(m)))}catch(_:Exception){}
+  try{val m=s.client.send(TdApi.GetMessage(chatId,messageId)) as? TdApi.Message?:return;incoming.emit(toChatMessage(s,m))}catch(_:Exception){}
+ }
+ private suspend fun toChatMessage(s:AccountSession,m:TdApi.Message):ChatMessage=toChatMessage(s.client,s.id,m)
+ private suspend fun toChatMessage(client:TdClient,accountId:String,m:TdApi.Message):ChatMessage {
+  val imageId=when(val c=m.content){is TdApi.MessagePhoto->c.photo.sizes.maxByOrNull{it.width.toLong()*it.height.toLong()}?.photo?.id;else->null}
+  val path=imageId?.let{downloadFile(client,it)}
+  return ChatMessage(accountId,m.chatId,m.id,messageText(m),m.isOutgoing,m.date,callbackLabels(m),path)
  }
  private fun messageText(m:TdApi.Message):String=when(val c=m.content){
   is TdApi.MessageText->c.text.text

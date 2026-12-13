@@ -7,12 +7,14 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,12 +42,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-private val Purple=Color(0xFF8B35FF)
-private val Neon=Color(0xFFB66CFF)
-private val Muted=Color(0xFF9993AD)
+private val Purple=Color(0xFF7967FF)
+private val Neon=Color(0xFF56E0C0)
+private val Muted=Color(0xFF9AAABD)
 private data class Palette(val bg:Color,val panel:Color,val panel2:Color,val accent:Color,val glow:Color,val fg:Color)
 private fun palette(key:String):Palette=when(key){
- "blue"->Palette(Color(0xFF061225),Color(0xFF101F38),Color(0xFF172B4C),Color(0xFF258BFF),Color(0xFF66B8FF),Color.White)
+ "blue"->Palette(Color(0xFF071624),Color(0xFF102536),Color(0xFF18364A),Color(0xFF258BFF),Color(0xFF66D8FF),Color.White)
+ "purple"->Palette(Color(0xFF080F1B),Color(0xFF111D2D),Color(0xFF1A2B40),Color(0xFF7967FF),Color(0xFF56E0C0),Color(0xFFF2F6FF)
  "green"->Palette(Color(0xFF06150F),Color(0xFF10251B),Color(0xFF183629),Color(0xFF16B86A),Color(0xFF62E6A3),Color.White)
  "red"->Palette(Color(0xFF19090F),Color(0xFF2A111D),Color(0xFF381725),Color(0xFFEF3F70),Color(0xFFFF829F),Color.White)
  "gold"->Palette(Color(0xFF191207),Color(0xFF2B2110),Color(0xFF3B2C15),Color(0xFFE7A82C),Color(0xFFFFD477),Color.White)
@@ -86,14 +90,10 @@ class MainActivity:ComponentActivity(){
    var caseSensitive by remember{mutableStateOf(prefs.getBoolean("case_sensitive",false))}
    var exactButton by remember{mutableStateOf(prefs.getBoolean("exact_button",true))}
    var clickOnce by remember{mutableStateOf(prefs.getBoolean("click_once",true))}
-   var maxClicks by remember{mutableIntStateOf(prefs.getInt("max_clicks",1))}
+   var maxClicks by remember{mutableIntStateOf(prefs.getInt("max_clicks",1000))}
    var delayMs by remember{mutableIntStateOf(prefs.getInt("delay_ms",0))}
    var chatMessages by remember{mutableStateOf<List<ChatMessage>>(emptyList())}
    var chatDraft by remember{mutableStateOf("")}
-   var coins by remember{mutableIntStateOf(getSharedPreferences("clickora_economy",MODE_PRIVATE).getInt("balance",0))}
-   var arcadeStatus by remember{mutableStateOf("Награда за каждые 10 успешных callback-нажатий: +10 ✦")}
-   var slotResult by remember{mutableStateOf("Испытай удачу на демо-балансе")}
-   LaunchedEffect(page){coins=getSharedPreferences("clickora_economy",MODE_PRIVATE).getInt("balance",0)}
    val accountBots=bots.filter{it.accountId==activeAccountId}
    val p=palette(theme);val scheme=if(theme=="light")lightColorScheme(primary=p.accent,background=p.bg,surface=p.panel,onPrimary=Color.White,onBackground=p.fg,onSurface=p.fg) else darkColorScheme(primary=p.glow,background=p.bg,surface=p.panel,onPrimary=Color.White,onBackground=p.fg,onSurface=p.fg,secondary=Muted)
    fun log(s:String){logs=(listOf(s)+logs).take(100)}
@@ -123,10 +123,11 @@ class MainActivity:ComponentActivity(){
    }
    MaterialTheme(colorScheme=scheme){Surface(Modifier.fillMaxSize(),color=p.bg){
     Column(Modifier.fillMaxSize()){
-     Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically){
-      Box(Modifier.size(42.dp).background(Brush.linearGradient(listOf(p.glow,p.accent)),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.NearMe,null,tint=Color.White,modifier=Modifier.size(26.dp))}
+     Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(p.panel,p.bg,p.panel2))).padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
+      Box(Modifier.size(42.dp).background(Brush.linearGradient(listOf(p.accent,p.glow)),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.NearMe,null,tint=Color.White,modifier=Modifier.size(26.dp))}
       Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text("Clickora",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=p.fg);Text("TELEGRAM AUTOMATION",fontSize=9.sp,letterSpacing=1.8.sp,color=Muted)}
       Box(Modifier.size(8.dp).background(if(tg.authorized)Color(0xFF42E69A) else Color(0xFF6D6879),CircleShape));Spacer(Modifier.width(6.dp));Text(if(tg.authorized)"Онлайн" else "Оффлайн",fontSize=11.sp,color=Muted)
+      IconButton(onClick={page="Аккаунты"}){Icon(Icons.Rounded.AccountCircle,null,tint=p.glow)}
       IconButton(onClick={page="Настройки"}){Icon(Icons.Rounded.Settings,null,tint=p.glow)}
      }
      Box(Modifier.weight(1f)){
@@ -145,15 +146,15 @@ class MainActivity:ComponentActivity(){
          val outgoing=chatDraft.trim();if(outgoing.isNotEmpty()){chatDraft="";scope.launch{try{TelegramRuntime.sendText(bot.chatId,outgoing,activeAccountId);chatMessages=TelegramRuntime.chatHistory(bot.chatId,activeAccountId)}catch(e:Exception){status=e.message?:"Не удалось отправить сообщение"}}}
         }
        },{message,buttonText->scope.launch{try{status=TelegramRuntime.clickCallbackForMessage(activeAccountId,message.chatId,message.messageId,buttonText);log("Callback «$buttonText»: $status")}catch(e:Exception){status=e.message?:"Не удалось нажать кнопку"}}},{message,buttonText->messageNeedle=message.text;buttonNeedle=buttonText;selected=message.chatId;scenarioEnabled=true;val scenarioId=activeAccountId+":"+message.chatId;val scenario=JSONObject().put("id",scenarioId).put("enabled",false).put("accountId",activeAccountId).put("chatId",message.chatId).put("messageText",message.text).put("buttonText",buttonText).put("matchMode",matchMode).put("caseSensitive",caseSensitive).put("exactButton",exactButton).put("clickOnce",clickOnce).put("maxClicks",maxClicks).put("delayMs",delayMs).put("cooldownMs",interval*1000L);val mp=getSharedPreferences("clickora_monitor",MODE_PRIVATE);val old=try{JSONArray(mp.getString("scenarios","[]")?:"[]")}catch(_:Exception){JSONArray()};val merged=JSONArray();for(i in 0 until old.length()){val item=old.getJSONObject(i);if(item.optString("id")!=scenarioId)merged.put(item)};merged.put(scenario);mp.edit().putString("scenarios",merged.toString()).apply();page="Сценарии";status="Шаблон сохранён. Проверь совпадение текста и включи сценарий.";log("Сохранён шаблон «$buttonText»")})
-       "Аркада"->ArcadePage(p,coins,arcadeStatus,slotResult,{val prefs=getSharedPreferences("clickora_economy",MODE_PRIVATE);coins+=100;prefs.edit().putInt("balance",coins).apply();arcadeStatus="Начислено +100 бесплатных демо-монет"},{if(coins<10){slotResult="Недостаточно демо-монет"}else{val prize=when(kotlin.random.Random.nextInt(100)){in 0..49->0;in 50..79->10;in 80..94->25;else->100};coins=coins-10+prize;getSharedPreferences("clickora_economy",MODE_PRIVATE).edit().putInt("balance",coins).apply();slotResult=if(prize==0)"Не повезло — попробуй ещё раз" else "Выигрыш: +"+prize+" ✦"}})
        "Журнал"->LogPage(p,logs)
-       else->SettingsPage(p,theme,{theme=it;prefs.edit().putString("theme",it).apply()},SecureTelegramCredentials.load(this@MainActivity)?.first?:"",SecureTelegramCredentials.hasSaved(this@MainActivity),tg,accounts,activeAccountId,{TelegramRuntime.addAccount(this@MainActivity);page="Настройки"},{id->TelegramRuntime.switchAccount(this@MainActivity,id)},{id->TelegramRuntime.removeAccount(this@MainActivity,id)},
+       "Аккаунты"->AccountsPage(p,accounts,activeAccountId,tg,{TelegramRuntime.addAccount(this@MainActivity)},{id->TelegramRuntime.switchAccount(this@MainActivity,id)},{id->TelegramRuntime.removeAccount(this@MainActivity,id)})
+       else->SettingsPage(p,theme,{theme=it;prefs.edit().putString("theme",it).apply()},SecureTelegramCredentials.load(this@MainActivity)?.first?:"",SecureTelegramCredentials.hasSaved(this@MainActivity),tg,{page="Аккаунты"},
         {id,hash->try{if(hash.isNotBlank())SecureTelegramCredentials.save(this@MainActivity,id,hash);TelegramRuntime.start(this@MainActivity)}catch(e:Exception){status=e.message?:"Ошибка сохранения API"}},
         {startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))},{SecureTelegramCredentials.clear(this@MainActivity);status="API-данные удалены. TDLib-сессия хранится отдельно."})
       }
      }
      NavigationBar(containerColor=p.panel,contentColor=p.fg,modifier=Modifier.height(66.dp)){
-      listOf(Triple("Главная",Icons.Rounded.Home,"Главная"),Triple("Аркада",Icons.Rounded.SportsEsports,"Аркада"),Triple("Журнал",Icons.Rounded.ReceiptLong,"Журнал"),Triple("Настройки",Icons.Rounded.Settings,"Настройки")).forEach{(label,icon,target)->
+      listOf(Triple("Обзор",Icons.Rounded.Home,"Главная"),Triple("Боты",Icons.Rounded.SmartToy,"Боты"),Triple("Автоматизация",Icons.Rounded.Bolt,"Сценарии"),Triple("Чаты",Icons.Rounded.ChatBubbleOutline,"Чат")).forEach{(label,icon,target)->
        NavigationBarItem(selected=page==target,onClick={page=target},icon={Icon(icon,null)},label={Text(label,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=p.glow,selectedTextColor=p.glow,indicatorColor=p.accent.copy(alpha=.18f),unselectedIconColor=Muted,unselectedTextColor=Muted))
       }
      }
@@ -209,12 +210,12 @@ class MainActivity:ComponentActivity(){
   }
   OutlinedTextField(message,onMessage,modifier=Modifier.fillMaxWidth(),label={Text("Сообщение")},placeholder={Text("Нажмите эту кнопку!")},shape=RoundedCornerShape(15.dp))
   OutlinedTextField(button,onButton,modifier=Modifier.fillMaxWidth(),label={Text("Callback-кнопка")},placeholder={Text("Получить награду")},shape=RoundedCornerShape(15.dp))
-  Text("Интервал проверки: ${interval} сек.",color=p.fg,fontWeight=FontWeight.Medium)
+  Text("Пауза между нажатиями: ${interval} сек.",color=p.fg,fontWeight=FontWeight.Medium)
   Slider(value=interval.toFloat(),onValueChange={onInterval(it.toInt().coerceIn(1,60))},valueRange=1f..60f,steps=58,colors=SliderDefaults.colors(thumbColor=p.glow,activeTrackColor=p.accent))
   Text("Режим совпадения сообщения",color=p.fg,fontWeight=FontWeight.SemiBold)
   Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("contains" to "Содержит","exact" to "Точно","regex" to "Regex").forEach{(key,label)->FilterChip(selected=matchMode==key,onClick={onMatchMode(key)},label={Text(label)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=p.accent.copy(alpha=.25f),selectedLabelColor=p.glow))}}
   ToggleRow(p,"Учитывать регистр",caseSensitive,onCaseSensitive);ToggleRow(p,"Точное совпадение кнопки",exactButton,onExactButton);ToggleRow(p,"Не нажимать повторно на сообщение",clickOnce,onClickOnce)
-  Text("Максимум нажатий: $maxClicks",color=p.fg);Slider(value=maxClicks.toFloat(),onValueChange={onMaxClicks(it.toInt().coerceIn(1,100))},valueRange=1f..100f,steps=98)
+  Text(if(maxClicks==0)"Максимум нажатий: без ограничений" else "Максимум нажатий: $maxClicks",color=p.fg);Slider(value=maxClicks.toFloat(),onValueChange={onMaxClicks(it.toInt().coerceIn(0,1000))},valueRange=0f..1000f,steps=99)
   Text("Задержка перед нажатием: $delayMs мс",color=p.fg);Slider(value=delayMs.toFloat(),onValueChange={onDelayMs(it.toInt().coerceIn(0,10000))},valueRange=0f..10000f,steps=19)
   ToggleRow(p,"Активировать сценарий",enabled,onEnabled);ToggleRow(p,"Работа в фоне",background,onBackground)
   Button(onClick=onScan,enabled=bots.isNotEmpty()&&!busy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(14.dp)){Icon(Icons.Rounded.Search,null);Spacer(Modifier.width(7.dp));Text("Найти сообщения и кнопки")}
@@ -226,28 +227,25 @@ class MainActivity:ComponentActivity(){
 }
 @Composable private fun ToggleRow(p:Palette,label:String,value:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,color=p.fg,fontSize=13.sp,modifier=Modifier.weight(1f));Switch(checked=value,onCheckedChange=onChange,colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=p.accent))}}
 @Composable private fun LogPage(p:Palette,logs:List<String>){Column(Modifier.fillMaxSize().padding(16.dp)){Text("Журнал действий",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg);Spacer(Modifier.height(12.dp));LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(logs){Surface(color=p.panel,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.History,null,tint=p.glow);Spacer(Modifier.width(10.dp));Text(it,color=p.fg,fontSize=12.sp)}}}}}}
-@Composable private fun SettingsPage(p:Palette,theme:String,onTheme:(String)->Unit,apiId:String,credentialsSaved:Boolean,tg:TelegramUiState,accounts:List<TelegramAccount>,activeId:String,onAddAccount:()->Unit,onSwitchAccount:(String)->Unit,onRemoveAccount:(String)->Unit,onSaveApi:(String,String)->Unit,onAccessibility:()->Unit,onDeleteApi:()->Unit){
+@Composable private fun SettingsPage(p:Palette,theme:String,onTheme:(String)->Unit,apiId:String,credentialsSaved:Boolean,tg:TelegramUiState,onAccounts:()->Unit,onSaveApi:(String,String)->Unit,onAccessibility:()->Unit,onDeleteApi:()->Unit){
  var id by remember(apiId){mutableStateOf(apiId)};var hash by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var code by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
-  Text("Настройки",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg);Text("Тема приложения",color=p.fg,fontWeight=FontWeight.SemiBold)
+  Text("Настройки",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg);Text("Внешний вид",color=p.fg,fontWeight=FontWeight.SemiBold)
   themes.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){pair.forEach{(key,label)->Surface(onClick={onTheme(key)},color=if(theme==key)p.accent.copy(alpha=.22f) else p.panel,shape=RoundedCornerShape(15.dp),modifier=Modifier.weight(1f).border(if(theme==key)1.dp else 0.dp,p.glow.copy(alpha=.65f),RoundedCornerShape(15.dp))){Column(Modifier.padding(12.dp)){Box(Modifier.fillMaxWidth().height(48.dp).background(Brush.linearGradient(listOf(palette(key).glow.copy(alpha=.85f),palette(key).accent,palette(key).bg)),RoundedCornerShape(10.dp)).border(1.dp,palette(key).accent,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Text(if(key=="anime"||key=="sakura")"🦊  ✦  ♡" else "✦  ✧  ✦",color=Color.White,fontSize=17.sp)};Spacer(Modifier.height(6.dp));Text(label,color=p.fg,fontSize=12.sp,fontWeight=FontWeight.SemiBold)}}};if(pair.size==1)Spacer(Modifier.weight(1f))}}
-  Text("Аккаунты Telegram",color=p.fg,fontWeight=FontWeight.SemiBold)
-  accounts.forEach{account->Surface(color=if(account.accountId==activeId)p.accent.copy(alpha=.18f) else p.panel,shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth().clickable{onSwitchAccount(account.accountId)}){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){if(account.photoPath!=null)AsyncImage(model=account.photoPath?.let{File(it)},contentDescription="Аватар профиля",modifier=Modifier.size(48.dp).background(p.panel2,CircleShape))else Box(Modifier.size(48.dp).background(p.panel2,CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.Person,null,tint=p.glow)};Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(account.displayName,color=p.fg,fontWeight=FontWeight.SemiBold);Text(if(account.username.isNotBlank())"@${account.username}" else "Без username",color=Muted,fontSize=11.sp);Text("ID: ${account.telegramId}",color=Muted,fontSize=10.sp);Text(account.phoneNumber,color=Muted,fontSize=10.sp);Text(account.status,color=if(account.authorized)Color(0xFF35C982) else Muted,fontSize=10.sp)};if(account.accountId==activeId)Icon(Icons.Rounded.CheckCircle,null,tint=p.glow);if(accounts.size>1)IconButton(onClick={onRemoveAccount(account.accountId)}){Icon(Icons.Rounded.DeleteOutline,null,tint=Muted)}}}}
-  OutlinedButton(onClick=onAddAccount,modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.PersonAdd,null);Spacer(Modifier.width(8.dp));Text("Добавить аккаунт Telegram")}
-  Text("Текущий аккаунт: ${tg.status}",color=if(tg.authorized)Color(0xFF35C982) else Muted,fontSize=11.sp)
-  Text("Telegram API",color=p.fg,fontWeight=FontWeight.SemiBold)
+  Surface(onClick=onAccounts,color=p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.ManageAccounts,null,tint=p.glow);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Аккаунты Telegram",color=p.fg,fontWeight=FontWeight.SemiBold);Text("Добавление, переключение и профили",color=Muted,fontSize=11.sp)};Icon(Icons.Rounded.ChevronRight,null,tint=Muted)}}
+  Text("Подключение Telegram",color=p.fg,fontWeight=FontWeight.SemiBold)
   OutlinedTextField(id,{id=it.filter(Char::isDigit)},modifier=Modifier.fillMaxWidth(),label={Text("API ID")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,shape=RoundedCornerShape(14.dp))
   OutlinedTextField(hash,{hash=it.trim()},modifier=Modifier.fillMaxWidth(),label={Text(if(credentialsSaved)"API Hash · пусто = оставить сохранённый" else "API Hash")},visualTransformation=PasswordVisualTransformation(),singleLine=true,shape=RoundedCornerShape(14.dp))
   Button(onClick={onSaveApi(id,hash);hash=""},enabled=id.isNotBlank()&&(hash.isNotBlank()||credentialsSaved),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(14.dp)){Text("Сохранить и подключить Telegram")}
-  if(tg.needsPhone){OutlinedTextField(phone,{phone=it},modifier=Modifier.fillMaxWidth(),label={Text("Номер телефона")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),shape=RoundedCornerShape(14.dp));Button(onClick={TelegramRuntime.submitPhone(phone)},enabled=phone.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Получить код")}}
-  if(tg.needsCode){OutlinedTextField(code,{code=it.filter(Char::isDigit)},modifier=Modifier.fillMaxWidth(),label={Text("Код Telegram")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(14.dp));Button(onClick={TelegramRuntime.submitCode(code)},enabled=code.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Подтвердить код")}}
-  if(tg.needsPassword){OutlinedTextField(password,{password=it},modifier=Modifier.fillMaxWidth(),label={Text("Пароль 2FA")},visualTransformation=PasswordVisualTransformation(),shape=RoundedCornerShape(14.dp));Button(onClick={TelegramRuntime.submitPassword(password);password=""},enabled=password.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Войти")}}
   if(credentialsSaved)TextButton(onClick=onDeleteApi){Text("Удалить сохранённые API-данные",color=Muted)}
-  HorizontalDivider(color=Muted.copy(alpha=.25f));Text("Дополнительно",color=p.fg,fontWeight=FontWeight.SemiBold);OutlinedButton(onClick=onAccessibility,modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.AccessibilityNew,null);Spacer(Modifier.width(8.dp));Text("Настройки службы доступности")}
+  HorizontalDivider(color=Muted.copy(alpha=.25f));Text("Дополнительно",color=p.fg,fontWeight=FontWeight.SemiBold);OutlinedButton(onClick=onAccessibility,modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.AccessibilityNew,null);Spacer(Modifier.width(8.dp));Text("Специальные возможности") }
   Text("API Hash хранится в Android Keystore. Локальная TDLib-сессия находится в приватном каталоге приложения.",color=Muted,fontSize=10.sp)
  }
 }
 @OptIn(ExperimentalFoundationApi::class) @Composable private fun ChatPage(p:Palette,bot:BotEntry?,messages:List<ChatMessage>,draft:String,onDraft:(String)->Unit,onSend:()->Unit,onCallback:(ChatMessage,String)->Unit,onTemplate:(ChatMessage,String)->Unit){
+ val listState=rememberLazyListState()
+ LaunchedEffect(bot?.chatId){if(messages.isNotEmpty())listState.scrollToItem(messages.lastIndex)}
+ LaunchedEffect(messages.size){if(messages.isNotEmpty())listState.animateScrollToItem(messages.lastIndex)}
  Column(Modifier.fillMaxSize().background(p.bg).padding(horizontal=14.dp,vertical=8.dp)){
   Surface(color=p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){
    Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
@@ -259,11 +257,12 @@ class MainActivity:ComponentActivity(){
   Spacer(Modifier.height(10.dp))
   Text("Нажми кнопку для действия · зажми, чтобы добавить шаблон в автоматизацию",color=Muted,fontSize=10.sp)
   if(bot==null){Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text("Открой «Боты» и выбери Telegram-бота",color=Muted,textAlign=TextAlign.Center)}} else {
-   if(messages.isEmpty())Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Rounded.Forum,null,tint=p.glow,modifier=Modifier.size(38.dp));Spacer(Modifier.height(8.dp));Text("Сообщений пока нет",color=p.fg,fontWeight=FontWeight.SemiBold);Text("Когда бот пришлёт сообщение, оно появится здесь",color=Muted,fontSize=11.sp,textAlign=TextAlign.Center)}} else LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=8.dp)){
+   if(messages.isEmpty())Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Rounded.Forum,null,tint=p.glow,modifier=Modifier.size(38.dp));Spacer(Modifier.height(8.dp));Text("Сообщений пока нет",color=p.fg,fontWeight=FontWeight.SemiBold);Text("Когда бот пришлёт сообщение, оно появится здесь",color=Muted,fontSize=11.sp,textAlign=TextAlign.Center)}} else LazyColumn(state=listState,modifier=Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=8.dp)){
     items(messages,key={it.messageId}){msg->
      Row(Modifier.fillMaxWidth(),horizontalArrangement=if(msg.outgoing)Arrangement.End else Arrangement.Start){
       Column(Modifier.widthIn(max=310.dp).background(if(msg.outgoing)p.accent.copy(alpha=.22f) else p.panel,RoundedCornerShape(16.dp)).border(1.dp,if(msg.outgoing)p.glow.copy(alpha=.18f) else Color.White.copy(alpha=.05f),RoundedCornerShape(16.dp)).padding(11.dp)){
-       Text(msg.text.ifBlank{"Медиа или сообщение без текста"},color=p.fg,fontSize=13.sp)
+       if(msg.imagePath!=null){AsyncImage(model=File(msg.imagePath),contentDescription="Изображение из сообщения",modifier=Modifier.fillMaxWidth().heightIn(max=260.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Fit)}
+       if(msg.text.isNotBlank())Text(msg.text,color=p.fg,fontSize=13.sp) else if(msg.imagePath==null)Text("Медиа или сообщение без текста",color=Muted,fontSize=12.sp)
        msg.buttons.forEach{label->Spacer(Modifier.height(5.dp));Surface(color=p.accent.copy(alpha=.18f),shape=RoundedCornerShape(10.dp),modifier=Modifier.fillMaxWidth().combinedClickable(onClick={onCallback(msg,label)},onLongClick={onTemplate(msg,label)})){Row(Modifier.padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){Icon(Icons.Rounded.TouchApp,null,tint=p.glow,modifier=Modifier.size(14.dp));Spacer(Modifier.width(6.dp));Text(label,color=p.glow,fontSize=12.sp,fontWeight=FontWeight.SemiBold)}}}
       }
      }
@@ -277,20 +276,27 @@ class MainActivity:ComponentActivity(){
   }
  }
 }
-@Composable private fun ArcadePage(p:Palette,coins:Int,status:String,slotResult:String,onBonus:()->Unit,onSpin:()->Unit){
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-  Text("Clickora Arcade",fontSize=24.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
-  Surface(color=p.panel,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){
-   Text("✦  ДЕМО-БАЛАНС  ✦",fontSize=11.sp,color=p.glow,fontWeight=FontWeight.Bold);Text(coins.toString(),fontSize=42.sp,color=p.fg,fontWeight=FontWeight.Black);Text("виртуальных монет",fontSize=11.sp,color=Muted)
-   Spacer(Modifier.height(12.dp));Button(onClick=onBonus,colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.AddCircle,null);Spacer(Modifier.width(8.dp));Text("Добавить +100 бесплатно")}
-  }}
-  Surface(color=p.panel2,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally){
-   Text("🎰  НЕОНОВЫЙ СЛОТ",fontSize=17.sp,color=p.fg,fontWeight=FontWeight.Bold);Text("Цена попытки: 10 ✦ · приз до 100 ✦",fontSize=11.sp,color=Muted);Spacer(Modifier.height(10.dp));Text("✦   7   ✦",fontSize=34.sp,color=p.glow,fontWeight=FontWeight.Black);Text(slotResult,color=p.fg,fontSize=12.sp,textAlign=TextAlign.Center);Spacer(Modifier.height(8.dp));Button(onClick=onSpin,enabled=coins>=10,colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()){Text("Крутить за 10 ✦")}
-  }}
-  Surface(color=p.panel,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){
-   Text("🏁  Награда за автоматизацию",fontSize=16.sp,color=p.fg,fontWeight=FontWeight.Bold);Text("Каждые 10 успешных callback-нажатий Clickora начисляет +10 ✦ на виртуальный баланс.",fontSize=12.sp,color=Muted);Spacer(Modifier.height(8.dp));Text(status,color=p.glow,fontSize=11.sp)
-  }}
-  Text("Все монеты вымышленные: их нельзя купить за реальные деньги, вывести или обменять. Игры работают только в демо-режиме.",fontSize=10.sp,color=Muted)
+@Composable private fun AccountsPage(p:Palette,accounts:List<TelegramAccount>,activeId:String,tg:TelegramUiState,onAdd:()->Unit,onSwitch:(String)->Unit,onRemove:(String)->Unit){
+ var phone by remember(activeId){mutableStateOf("")};var code by remember(activeId){mutableStateOf("")};var password by remember(activeId){mutableStateOf("")}
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  Text("Аккаунты Telegram",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
+  Text("Каждый аккаунт хранит собственную сессию и список ботов.",fontSize=12.sp,color=Muted)
+  Button(onClick=onAdd,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Icon(Icons.Rounded.PersonAdd,null);Spacer(Modifier.width(8.dp));Text("Добавить аккаунт")}
+  accounts.forEach{account->
+   Surface(color=if(account.accountId==activeId)p.accent.copy(alpha=.16f) else p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().clickable{onSwitch(account.accountId)}.then(if(account.accountId==activeId)Modifier.border(1.dp,p.glow.copy(alpha=.6f),RoundedCornerShape(18.dp)) else Modifier)){
+    Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+     if(account.photoPath!=null)AsyncImage(model=File(account.photoPath),contentDescription="Аватар профиля",modifier=Modifier.size(50.dp).background(p.panel2,CircleShape),contentScale=ContentScale.Crop) else Box(Modifier.size(50.dp).background(p.panel2,CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.Person,null,tint=p.glow)}
+     Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(account.displayName,color=p.fg,fontWeight=FontWeight.Bold);Text(if(account.username.isNotBlank())"@"+account.username else "Без username",color=Muted,fontSize=11.sp);Text("ID: "+account.telegramId,color=Muted,fontSize=10.sp);Text(account.status,color=if(account.authorized)Color(0xFF40D9A2) else Muted,fontSize=10.sp)}
+     if(account.accountId==activeId)Icon(Icons.Rounded.CheckCircle,null,tint=p.glow)
+     if(accounts.size>1)IconButton(onClick={onRemove(account.accountId)}){Icon(Icons.Rounded.DeleteOutline,null,tint=Muted)}
+    }
+   }
+  }
+  Text("Авторизация выбранного аккаунта",color=p.fg,fontWeight=FontWeight.SemiBold)
+  Text(tg.status,color=if(tg.authorized)Color(0xFF40D9A2) else Muted,fontSize=12.sp)
+  if(tg.needsPhone){OutlinedTextField(phone,{phone=it},modifier=Modifier.fillMaxWidth(),label={Text("Номер телефона")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),shape=RoundedCornerShape(14.dp));Button(onClick={TelegramRuntime.submitPhone(phone,activeId)},enabled=phone.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Получить код")}}
+  if(tg.needsCode){OutlinedTextField(code,{code=it.filter(Char::isDigit)},modifier=Modifier.fillMaxWidth(),label={Text("Код Telegram")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(14.dp));Button(onClick={TelegramRuntime.submitCode(code,activeId)},enabled=code.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Подтвердить код")}}
+  if(tg.needsPassword){OutlinedTextField(password,{password=it},modifier=Modifier.fillMaxWidth(),label={Text("Пароль 2FA")},visualTransformation=PasswordVisualTransformation(),shape=RoundedCornerShape(14.dp));Button(onClick={TelegramRuntime.submitPassword(password,activeId);password=""},enabled=password.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Войти")}}
  }
 }
 
