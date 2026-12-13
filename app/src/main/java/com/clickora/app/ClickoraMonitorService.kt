@@ -61,7 +61,7 @@ class ClickoraMonitorService:Service(){
       clickCounts[id]=(clickCounts[id]?:0)+1
       lastClickAt[id]=System.currentTimeMillis()
       updateNotification("Нажато: "+candidates.first().buttonText)
-     }catch(e:Exception){updateNotification("Ошибка callback: "+(e.message?.take(90)?:"неизвестно"))}
+     }catch(e:Exception){if(scenario.optBoolean("clickOnce",true))clicked.remove(key);updateNotification("Ошибка callback: "+(e.message?.take(90)?:"неизвестно"))}
     }
    }
   }

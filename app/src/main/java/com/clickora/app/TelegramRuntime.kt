@@ -100,11 +100,20 @@ object TelegramRuntime {
  private suspend fun loadProfile(s:AccountSession) {
   try {
    val me=s.client.send(TdApi.GetMe()) as TdApi.User
-   val p=me.profilePhoto?.small
    s.profile=TelegramAccount(s.id,me.id,me.firstName,me.lastName,me.usernames?.activeUsernames?.firstOrNull().orEmpty(),me.phoneNumber,status="Telegram подключён",authorized=true)
    publishAccounts()
-   if(p!=null){s.avatarFileId=p.id;val f=s.client.send(TdApi.DownloadFile(p.id,32,0,0,true)) as? TdApi.File;if(f?.local?.isDownloadingCompleted==true){s.profile=s.profile.copy(photoPath=f.local.path);publishAccounts()}}
+   val photo=me.profilePhoto?.small
+   if(photo!=null){s.avatarFileId=photo.id;val path=downloadFile(s.client,photo.id);if(path!=null){s.profile=s.profile.copy(photoPath=path);publishAccounts()}}
   }catch(e:Exception){s.state.value=TelegramUiState(status="Профиль: \${e.message}",authorized=true);publishActive()}
+ }
+ private suspend fun downloadFile(client:TdClient,fileId:Int):String? {
+  var file=client.send(TdApi.DownloadFile(fileId,32,0,0,true)) as? TdApi.File?:return null
+  repeat(40){
+   if(file.local.isDownloadingCompleted&&file.local.path.isNotBlank())return file.local.path
+   delay(250)
+   file=client.send(TdApi.GetFile(fileId)) as? TdApi.File?:return null
+  }
+  return file.local.path.takeIf{file.local.isDownloadingCompleted&&it.isNotBlank()}
  }
  private fun publishAccounts(){mutableAccounts.value=sessions.values.map{it.profile}.sortedBy{it.accountId}}
  private fun publishActive(){mutableState.value=sessions[mutableActive.value]?.state?.value?:TelegramUiState(status="Аккаунт ещё не подключён");publishAccounts()}
@@ -118,8 +127,8 @@ object TelegramRuntime {
   val pc=chat.type as? TdApi.ChatTypePrivate?:error("Это не личный чат с ботом")
   val user=td.send(TdApi.GetUser(pc.userId)) as? TdApi.User?:error("Не удалось получить профиль бота")
   if(user.type !is TdApi.UserTypeBot)error("Это не Telegram-бот")
-  var avatar:String?=null
-  user.profilePhoto?.small?.let{val f=td.send(TdApi.DownloadFile(it.id,32,0,0,true)) as? TdApi.File;if(f?.local?.isDownloadingCompleted==true)avatar=f.local.path}
+  td.send(TdApi.OpenChat(chat.id))
+  val avatar=user.profilePhoto?.small?.let{downloadFile(td,it.id)}
   return BotEntry(chat.id,username,chat.title.ifBlank{user.firstName},avatar,user.id,accountId)
  }
  suspend fun findCallbackButtons(bot:BotEntry,messageNeedle:String,buttonNeedle:String,accountId:String=mutableActive.value):List<CallbackButtonInfo>{
