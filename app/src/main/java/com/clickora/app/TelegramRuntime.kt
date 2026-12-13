@@ -141,7 +141,7 @@ object TelegramRuntime {
  suspend fun sendText(chatId:Long,text:String,accountId:String=mutableActive.value){
   require(text.isNotBlank()){"Сообщение пустое"}
   val content=TdApi.InputMessageText(TdApi.FormattedText(text.trim(),emptyArray()),null,true)
-  requireClient(accountId).send(TdApi.SendMessage(chatId,null,null,null,content))
+  requireClient(accountId).send(TdApi.SendMessage(chatId,null,null,null,null,content))
  }
  private suspend fun refreshMessageEvent(s:AccountSession,chatId:Long,messageId:Long){
   try{val m=s.client.send(TdApi.GetMessage(chatId,messageId)) as? TdApi.Message?:return;incoming.emit(ChatMessage(s.id,m.chatId,m.id,messageText(m),m.isOutgoing,m.date,callbackLabels(m)))}catch(_:Exception){}

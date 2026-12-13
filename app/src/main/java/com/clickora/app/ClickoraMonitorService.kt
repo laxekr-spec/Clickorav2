@@ -42,12 +42,13 @@ class ClickoraMonitorService:Service(){
      val id=scenario.optString("id",account+":"+chatId+":"+buttonNeedle)
      if((clickCounts[id]?:0)>=maxClicks)continue
      val key=id+":"+message.messageId
-     if(scenario.optBoolean("clickOnce",true)&&!clicked.add(key))continue
+     if(scenario.optBoolean("clickOnce",true)&&clicked.contains(key))continue
      val m=TelegramRuntime.getMessage(account,chatId,message.messageId)?:continue
      val candidates=TelegramRuntime.callbackButtons(account,m).filter{
       if(exact)it.buttonText.equals(buttonNeedle,!sensitive) else contains(it.buttonText,buttonNeedle,sensitive)
      }
      if(candidates.isEmpty())continue
+     if(scenario.optBoolean("clickOnce",true)&&!clicked.add(key))continue
      val delayMs=scenario.optLong("delayMs",0L).coerceIn(0L,30000L)
      if(delayMs>0)delay(delayMs)
      try{
