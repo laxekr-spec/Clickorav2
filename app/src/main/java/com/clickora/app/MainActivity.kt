@@ -1,5 +1,6 @@
 package com.clickora.app
 import android.os.Bundle
+import android.os.Build
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.pm.PackageManager
@@ -326,11 +327,12 @@ class MainActivity:ComponentActivity(){
  var permitted by remember{mutableStateOf(ContextCompat.checkSelfPermission(context,Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)}
  var stats by remember{mutableStateOf(SmsStatsSnapshot())}
  var scheduleLabel by remember{mutableStateOf("")}
+  val notificationPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->scheduleLabel=if(granted)"Уведомления разрешены" else "Уведомления запрещены — отчёт сохранится локально"}
  val permissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->permitted=granted;if(granted)onRefresh()}
  LaunchedEffect(permitted,refresh){if(permitted)stats=SmsStatsReader.read(context)}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Text("Google SMS",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
-  Text("Локальная статистика SMS. Текст сообщений и содержимое переписок не читаются.",fontSize=12.sp,color=Muted)
+  Text("Считает SMS из системной базы Android. Текст сообщений не читается. RCS-чаты Google Messages не входят в системную SMS-базу.",fontSize=12.sp,color=Muted)
   if(!permitted){
    Surface(color=p.panel,shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Icon(Icons.Rounded.Sms,contentDescription=null,tint=p.glow,modifier=Modifier.size(32.dp));Text("Нужен доступ к SMS",color=p.fg,fontWeight=FontWeight.Bold);Text("Разрешение READ_SMS используется только для подсчёта отправленных сообщений, статусов и количества диалогов.",color=Muted,fontSize=12.sp);Button(onClick={permissionLauncher.launch(Manifest.permission.READ_SMS)},colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Text("Разрешить доступ")}}}
   }else{
@@ -342,10 +344,12 @@ class MainActivity:ComponentActivity(){
     SmsMetric(p,"Не доставлено",stats.failed.toString(),Icons.Rounded.ErrorOutline,Modifier.weight(1f))
     SmsMetric(p,"Без отчёта",stats.unknown.toString(),Icons.Rounded.HourglassEmpty,Modifier.weight(1f))
    }
-   SmsMetric(p,"Диалогов с отправкой",stats.threads.toString(),Icons.Rounded.Forum,Modifier.fillMaxWidth())
-   Text("Сегодня: ${stats.todaySent} отправлено · ${stats.todayDelivered} доставлено · ${stats.todayFailed} ошибка",color=p.fg,fontSize=12.sp)
+   SmsMetric(p,"Диалогов с отправкой · всего",stats.threads.toString(),Icons.Rounded.Forum,Modifier.fillMaxWidth())
+    SmsMetric(p,"Новых диалогов сегодня",stats.todayThreads.toString(),Icons.Rounded.MarkChatUnread,Modifier.fillMaxWidth())
+   Text("Сегодня: ${stats.todaySent} отправлено · ${stats.todayDelivered} подтверждено · ${stats.todayFailed} ошибок · ${stats.todayUnknown} без отчёта",color=p.fg,fontSize=12.sp)
    Text("Статус доставки доступен только если оператор и устройство передали отчёт. «Без отчёта» не означает, что SMS не дошло.",color=Muted,fontSize=11.sp)
-   OutlinedButton(onClick=onRefresh,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Refresh,null);Spacer(Modifier.width(7.dp));Text("Обновить статистику")}
+   if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){OutlinedButton(onClick={notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Notifications,null);Spacer(Modifier.width(7.dp));Text("Разрешить уведомления")}}
+    OutlinedButton(onClick=onRefresh,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Refresh,null);Spacer(Modifier.width(7.dp));Text("Обновить статистику")}
    Button(onClick={
     val now=java.util.Calendar.getInstance()
     TimePickerDialog(context,{_,hour,minute->
