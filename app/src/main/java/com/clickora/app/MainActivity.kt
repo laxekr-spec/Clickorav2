@@ -91,7 +91,7 @@ class MainActivity:ComponentActivity(){
    var caseSensitive by remember{mutableStateOf(prefs.getBoolean("case_sensitive",false))}
    var exactButton by remember{mutableStateOf(prefs.getBoolean("exact_button",true))}
    var clickOnce by remember{mutableStateOf(prefs.getBoolean("click_once",true))}
-   var maxClicks by remember{mutableIntStateOf(prefs.getInt("max_clicks",1000))}
+   var maxClicks by remember{mutableIntStateOf(prefs.getInt("max_clicks",1000).let{if(it==1)1000 else it})}
    var delayMs by remember{mutableIntStateOf(prefs.getInt("delay_ms",0))}
    var chatMessages by remember{mutableStateOf<List<ChatMessage>>(emptyList())}
    var chatDraft by remember{mutableStateOf("")}
