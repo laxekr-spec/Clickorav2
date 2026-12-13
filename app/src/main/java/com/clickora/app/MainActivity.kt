@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
                         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Scan, null, tint = Silver)
+                                    Icon(Icons.Rounded.Search, null, tint = Silver)
                                     Spacer(Modifier.width(9.dp))
                                     Text("ЦЕЛЕВОЙ ТЕКСТ", fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
                                 }
