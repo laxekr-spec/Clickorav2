@@ -87,6 +87,7 @@ class MainActivity:ComponentActivity(){
   setContent {
    var theme by remember{mutableStateOf(prefs.getString("theme","purple")?:"purple")}
    var page by remember{mutableStateOf("Главная")}
+   var smsRefresh by remember{mutableIntStateOf(0)}
    var bots by remember{mutableStateOf(loadBots(prefs.getString("bots","[]")?:"[]"))}
    var selected by remember{mutableLongStateOf(prefs.getLong("selected_bot",0L))}
    var botInput by remember{mutableStateOf("")};var botSearch by remember{mutableStateOf("")}
@@ -169,6 +170,8 @@ class MainActivity:ComponentActivity(){
         }
        },{message,buttonText->scope.launch{try{status=TelegramRuntime.clickCallbackForMessage(activeAccountId,message.chatId,message.messageId,buttonText);log("Callback «$buttonText»: $status")}catch(e:Exception){status=e.message?:"Не удалось нажать кнопку"}}},{message,buttonText->messageNeedle=message.text;buttonNeedle=buttonText;selected=message.chatId;scenarioEnabled=true;val scenarioId=activeAccountId+":"+message.chatId;val scenario=JSONObject().put("id",scenarioId).put("enabled",false).put("accountId",activeAccountId).put("chatId",message.chatId).put("messageText",message.text).put("buttonText",buttonText).put("matchMode",matchMode).put("caseSensitive",caseSensitive).put("exactButton",exactButton).put("clickOnce",clickOnce).put("maxClicks",maxClicks).put("delayMs",delayMs).put("cooldownMs",interval*1000L);val mp=getSharedPreferences("clickora_monitor",MODE_PRIVATE);val old=try{JSONArray(mp.getString("scenarios","[]")?:"[]")}catch(_:Exception){JSONArray()};val merged=JSONArray();for(i in 0 until old.length()){val item=old.getJSONObject(i);if(item.optString("id")!=scenarioId)merged.put(item)};merged.put(scenario);mp.edit().putString("scenarios",merged.toString()).apply();page="Сценарии";status="Шаблон сохранён. Проверь совпадение текста и включи сценарий.";log("Сохранён шаблон «$buttonText»")})
        "Журнал"->LogPage(p,logs)
+       "Google SMS"->GoogleSmsPage(p,smsRefresh,{smsRefresh++})
+       "Калькулятор"->CalculatorPage(p)
        "Аккаунты"->AccountsPage(p,accounts,activeAccountId,tg,{TelegramRuntime.addAccount(this@MainActivity)},{id->TelegramRuntime.switchAccount(this@MainActivity,id)},{id->TelegramRuntime.removeAccount(this@MainActivity,id)})
        else->SettingsPage(p,theme,{theme=it;prefs.edit().putString("theme",it).apply()},SecureTelegramCredentials.load(this@MainActivity)?.first?:"",SecureTelegramCredentials.hasSaved(this@MainActivity),tg,{page="Аккаунты"},
         {id,hash->try{if(hash.isNotBlank())SecureTelegramCredentials.save(this@MainActivity,id,hash);TelegramRuntime.start(this@MainActivity)}catch(e:Exception){status=e.message?:"Ошибка сохранения API"}},
