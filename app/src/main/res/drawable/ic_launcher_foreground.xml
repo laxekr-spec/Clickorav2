@@ -4,4 +4,7 @@
  <path android:fillColor="#FF32145C" android:pathData="M46,64 L83,22 L57,84 Z"/>
  <path android:fillColor="#FFF8F4FF" android:pathData="M49,57 L72,69 L62,72 L65,84 L59,86 L55,74 L47,81 Z"/>
  <path android:strokeColor="#FFD5A9FF" android:strokeWidth="2" android:fillColor="#00000000" android:pathData="M40,53 A14,14 0,1 1,68 53"/>
+ <path android:fillColor="#FF159CEB" android:pathData="M78,5 C91.25,5 102,15.75 102,29 C102,42.25 91.25,53 78,53 C64.75,53 54,42.25 54,29 C54,15.75 64.75,5 78,5 Z"/>
+ <path android:fillColor="#FFFFFFFF" android:pathData="M65,28 L91,17 Q94,16 92,20 L82,41 Q81,43 79,41 L74,34 L67,31 Q64,30 65,28 Z"/>
+ <path android:fillColor="#FF159CEB" android:pathData="M74,34 L91,17 L80,41 Z"/>
 </vector>
