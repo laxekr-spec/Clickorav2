@@ -61,7 +61,8 @@ class MainActivity:ComponentActivity(){
    var messageNeedle by remember{mutableStateOf(prefs.getString("message_filter","")?:"")}
    var buttonNeedle by remember{mutableStateOf(prefs.getString("button_filter","")?:"")}
    var interval by remember{mutableIntStateOf(prefs.getInt("interval",5))}
-   var enabled by remember{mutableStateOf(prefs.getBoolean("scenario_enabled",false))}
+   var enabled by remember{mutableStateOf(prefs.getBoolean("monitor_running",false))}
+   var scenarioEnabled by remember{mutableStateOf(prefs.getBoolean("scenario_enabled",true))}
    var backgroundWork by remember{mutableStateOf(prefs.getBoolean("background_work",true))}
    var found by remember{mutableStateOf<List<CallbackButtonInfo>>(emptyList())}
    var logs by remember{mutableStateOf(listOf("Clickora запущена"))}
@@ -70,11 +71,11 @@ class MainActivity:ComponentActivity(){
    val accounts by TelegramRuntime.accounts.collectAsState()
    val activeAccountId by TelegramRuntime.activeAccountId.collectAsState()
    var matchMode by remember{mutableStateOf(prefs.getString("match_mode","contains")?:"contains")}
-   var caseSensitive by remember{mutableStateOf(false)}
-   var exactButton by remember{mutableStateOf(true)}
-   var clickOnce by remember{mutableStateOf(true)}
-   var maxClicks by remember{mutableIntStateOf(1)}
-   var delayMs by remember{mutableIntStateOf(0)}
+   var caseSensitive by remember{mutableStateOf(prefs.getBoolean("case_sensitive",false))}
+   var exactButton by remember{mutableStateOf(prefs.getBoolean("exact_button",true))}
+   var clickOnce by remember{mutableStateOf(prefs.getBoolean("click_once",true))}
+   var maxClicks by remember{mutableIntStateOf(prefs.getInt("max_clicks",1))}
+   var delayMs by remember{mutableIntStateOf(prefs.getInt("delay_ms",0))}
    var chatMessages by remember{mutableStateOf<List<ChatMessage>>(emptyList())}
    var chatDraft by remember{mutableStateOf("")}
    val accountBots=bots.filter{it.accountId==activeAccountId}
@@ -87,7 +88,13 @@ class MainActivity:ComponentActivity(){
    LaunchedEffect(messageNeedle){prefs.edit().putString("message_filter",messageNeedle).apply()}
    LaunchedEffect(buttonNeedle){prefs.edit().putString("button_filter",buttonNeedle).apply()}
    LaunchedEffect(interval){prefs.edit().putInt("interval",interval).apply()}
-   LaunchedEffect(enabled){prefs.edit().putBoolean("scenario_enabled",enabled).apply()}
+   LaunchedEffect(enabled){prefs.edit().putBoolean("monitor_running",enabled).apply()}
+   LaunchedEffect(scenarioEnabled){prefs.edit().putBoolean("scenario_enabled",scenarioEnabled).apply()}
+   LaunchedEffect(caseSensitive){prefs.edit().putBoolean("case_sensitive",caseSensitive).apply()}
+   LaunchedEffect(exactButton){prefs.edit().putBoolean("exact_button",exactButton).apply()}
+   LaunchedEffect(clickOnce){prefs.edit().putBoolean("click_once",clickOnce).apply()}
+   LaunchedEffect(maxClicks){prefs.edit().putInt("max_clicks",maxClicks).apply()}
+   LaunchedEffect(delayMs){prefs.edit().putInt("delay_ms",delayMs).apply()}
    LaunchedEffect(backgroundWork){prefs.edit().putBoolean("background_work",backgroundWork).apply()}
    LaunchedEffect(Unit){if(SecureTelegramCredentials.hasSaved(this@MainActivity))TelegramRuntime.start(this@MainActivity)}
    LaunchedEffect(activeAccountId,selected,tg.authorized){
@@ -108,11 +115,11 @@ class MainActivity:ComponentActivity(){
      }
      Box(Modifier.weight(1f)){
       when(page){
-       "Главная"->HomePage(p,tg.status,tg.authorized,accountBots.firstOrNull{it.chatId==selected},accountBots.size,found.size,enabled,{if(!enabled){if(!backgroundWork){status="Включи «Работа в фоне» в настройке сценария"}else if(selected==0L||messageNeedle.isBlank()||buttonNeedle.isBlank()){status="Выбери бота и задай текст сообщения и callback-кнопки"}else{val scenarioId=activeAccountId+":"+selected;val scenario=JSONObject().put("id",scenarioId).put("enabled",true).put("accountId",activeAccountId).put("chatId",selected).put("messageText",messageNeedle).put("buttonText",buttonNeedle).put("matchMode",matchMode).put("caseSensitive",caseSensitive).put("exactButton",exactButton).put("clickOnce",clickOnce).put("maxClicks",maxClicks).put("delayMs",delayMs).put("cooldownMs",interval*1000L);val monitorPrefs=getSharedPreferences("clickora_monitor",MODE_PRIVATE);val oldScenarios=try{JSONArray(monitorPrefs.getString("scenarios","[]")?:"[]")}catch(_:Exception){JSONArray()};val merged=JSONArray();for(i in 0 until oldScenarios.length()){val oldScenario=oldScenarios.getJSONObject(i);if(oldScenario.optString("id")!=scenarioId)merged.put(oldScenario)};merged.put(scenario);monitorPrefs.edit().putString("scenarios",merged.toString()).apply();try{ClickoraMonitorService.start(this@MainActivity);enabled=true;log("Фоновый мониторинг запущен")}catch(e:Exception){status=e.message?:"Не удалось запустить сервис"}}}else{ClickoraMonitorService.stop(this@MainActivity);enabled=false;log("Мониторинг остановлен")}},{page="Боты"},{page="Чат"},{page="Сценарии"},{page="Журнал"})
+       "Главная"->HomePage(p,tg.status,tg.authorized,accountBots.firstOrNull{it.chatId==selected},accountBots.size,found.size,enabled,{if(!enabled){if(!scenarioEnabled){status="Сначала активируй сценарий в его настройках"}else if(!backgroundWork){status="Включи «Работа в фоне» в настройке сценария"}else if(selected==0L||messageNeedle.isBlank()||buttonNeedle.isBlank()){status="Выбери бота и задай текст сообщения и callback-кнопки"}else{val scenarioId=activeAccountId+":"+selected;val scenario=JSONObject().put("id",scenarioId).put("enabled",scenarioEnabled).put("accountId",activeAccountId).put("chatId",selected).put("messageText",messageNeedle).put("buttonText",buttonNeedle).put("matchMode",matchMode).put("caseSensitive",caseSensitive).put("exactButton",exactButton).put("clickOnce",clickOnce).put("maxClicks",maxClicks).put("delayMs",delayMs).put("cooldownMs",interval*1000L);val monitorPrefs=getSharedPreferences("clickora_monitor",MODE_PRIVATE);val oldScenarios=try{JSONArray(monitorPrefs.getString("scenarios","[]")?:"[]")}catch(_:Exception){JSONArray()};val merged=JSONArray();for(i in 0 until oldScenarios.length()){val oldScenario=oldScenarios.getJSONObject(i);if(oldScenario.optString("id")!=scenarioId)merged.put(oldScenario)};merged.put(scenario);monitorPrefs.edit().putString("scenarios",merged.toString()).apply();try{ClickoraMonitorService.start(this@MainActivity);enabled=true;log("Фоновый мониторинг запущен")}catch(e:Exception){status=e.message?:"Не удалось запустить сервис"}}}else{ClickoraMonitorService.stop(this@MainActivity);enabled=false;log("Мониторинг остановлен")}},{page="Боты"},{page="Чат"},{page="Сценарии"},{page="Журнал"})
        "Боты"->BotsPage(p,accountBots,selected,botInput,{botInput=it},botSearch,{botSearch=it},{selected=it;page="Сценарии"},{
         if(!tg.authorized)status="Сначала подключи Telegram в настройках" else {busy=true;status="Ищем бота…";scope.launch{try{val b=TelegramRuntime.addBot(botInput);val owned=b.copy(accountId=activeAccountId);if(bots.none{it.chatId==owned.chatId&&it.accountId==activeAccountId})bots=bots+owned;selected=owned.chatId;botInput="";status="Бот @${b.username} добавлен";log(status)}catch(e:Exception){status=e.message?:"Не удалось добавить бота";log(status)};busy=false}}
        },{id->bots=bots.filterNot{it.chatId==id&&it.accountId==activeAccountId};log("Бот удалён")},busy)
-       "Сценарии"->ScenarioPage(p,accountBots,selected,messageNeedle,buttonNeedle,interval,enabled,backgroundWork,found,status,busy,matchMode,caseSensitive,exactButton,clickOnce,maxClicks,delayMs,{matchMode=it},{caseSensitive=it},{exactButton=it},{clickOnce=it},{maxClicks=it},{delayMs=it},{selected=it},{messageNeedle=it},{buttonNeedle=it},{interval=it},{enabled=it;log(if(it)"Сценарий включён" else "Сценарий выключен")},{backgroundWork=it},{
+       "Сценарии"->ScenarioPage(p,accountBots,selected,messageNeedle,buttonNeedle,interval,scenarioEnabled,backgroundWork,found,status,busy,matchMode,caseSensitive,exactButton,clickOnce,maxClicks,delayMs,{matchMode=it},{caseSensitive=it},{exactButton=it},{clickOnce=it},{maxClicks=it},{delayMs=it},{selected=it},{messageNeedle=it},{buttonNeedle=it},{interval=it},{enabled=it;log(if(it)"Сценарий включён" else "Сценарий выключен")},{backgroundWork=it},{
         val bot=accountBots.firstOrNull{it.chatId==selected}
         if(bot==null)status="Сначала добавь и выбери бота" else {busy=true;status="Ищем сообщения и кнопки…";found=emptyList();scope.launch{try{found=TelegramRuntime.findCallbackButtons(bot,messageNeedle,buttonNeedle);status=if(found.isEmpty())"Подходящих callback-кнопок не найдено" else "Найдено кнопок: ${found.size}";log(status)}catch(e:Exception){status=e.message?:"Ошибка поиска";log(status)};busy=false}}
        },{button->busy=true;status="Отправляем callback…";scope.launch{try{status=TelegramRuntime.clickCallback(button);log("Callback: ${button.buttonText} — ${status}")}catch(e:Exception){status=e.message?:"Не удалось нажать кнопку";log(status)};busy=false}})
