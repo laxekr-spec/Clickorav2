@@ -74,7 +74,8 @@ object TelegramRuntime {
        is TdApi.UpdateAuthorizationState -> handleAuthorization(s,u.authorizationState)
        is TdApi.UpdateNewMessage -> {val m=u.message;incoming.emit(toChatMessage(s,m,false));if(m.content is TdApi.MessagePhoto)scope.launch{try{val enriched=toChatMessage(s,m,true);if(enriched.imagePath!=null)incoming.emit(enriched)}catch(_:Exception){}}}
        is TdApi.UpdateMessageContent -> refreshMessageEvent(s,u.chatId,u.messageId)
-       is TdApi.UpdateMessageEdited -> refreshMessageEvent(s,u.chatId,u.messageId)       is TdApi.UpdateFile -> if(u.file.id==s.avatarFileId&&u.file.local.isDownloadingCompleted){s.profile=s.profile.copy(photoPath=u.file.local.path);publishAccounts()}
+       is TdApi.UpdateMessageEdited -> refreshMessageEvent(s,u.chatId,u.messageId)
+        is TdApi.UpdateFile -> if(u.file.id==s.avatarFileId&&u.file.local.isDownloadingCompleted){s.profile=s.profile.copy(photoPath=u.file.local.path);publishAccounts()}
       }
      }
     } catch(e:Exception){s.state.value=TelegramUiState(status=e.message?:"Поток TDLib завершился");publishAccounts();publishActive()}
