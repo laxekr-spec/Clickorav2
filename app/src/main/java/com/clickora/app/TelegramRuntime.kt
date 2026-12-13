@@ -149,9 +149,10 @@ object TelegramRuntime {
   return when {a==null->"TDLib не вернула ответ callback";a.url.isNotBlank()->"Callback принят. Бот вернул ссылку: "+a.url;a.text.isNotBlank()->if(a.showAlert)"Ответ бота: "+a.text else "Ответ бота: "+a.text;else->"Telegram принял callback; бот не прислал текстовый ответ"}
  }
  suspend fun chatHistory(chatId:Long,accountId:String=mutableActive.value,limit:Int=60):List<ChatMessage>{
-  val client=requireClient(accountId)
-  val h=client.send(TdApi.GetChatHistory(chatId,0L,0,limit.coerceIn(1,100),false)) as? TdApi.Messages?:return emptyList()
-  return h.messages.reversed().map{toChatMessage(client,accountId,it,true)}
+  val session=sessions[accountId]?:error("Telegram аккаунт не подключён")
+  check(session.state.value.authorized){"Сначала авторизуйся в Telegram"}
+  val h=session.client.send(TdApi.GetChatHistory(chatId,0L,0,limit.coerceIn(1,100),false)) as? TdApi.Messages?:return emptyList()
+  return h.messages.reversed().map{toChatMessage(session,it,true)}
  }
  suspend fun awaitReady(accountId:String,timeoutMs:Long=30000):Boolean {
   val session=sessions[accountId]?:return false
@@ -172,7 +173,12 @@ object TelegramRuntime {
  }
  private suspend fun toChatMessage(s:AccountSession,m:TdApi.Message,loadImage:Boolean=true):ChatMessage=toChatMessage(s.client,s.id,m,loadImage)
  private suspend fun toChatMessage(client:TdClient,accountId:String,m:TdApi.Message,loadImage:Boolean=true):ChatMessage {
-  val imageId=when(val c=m.content){is TdApi.MessagePhoto->c.photo.sizes.maxByOrNull{it.width.toLong()*it.height.toLong()}?.photo?.id;else->null}
+  val imageId=when(val c=m.content){
+   is TdApi.MessagePhoto->c.photo.sizes.maxByOrNull{it.width.toLong()*it.height.toLong()}?.photo?.id
+   is TdApi.MessageDocument->if(c.document.mimeType.startsWith("image/"))c.document.document.id else null
+   is TdApi.MessageAnimation->c.animation.animation.id
+   else->null
+  }
   val path=if(loadImage)imageId?.let{downloadFile(client,it)} else null
   return ChatMessage(accountId,m.chatId,m.id,messageText(m),m.isOutgoing,m.date,callbackLabels(m),path)
  }
