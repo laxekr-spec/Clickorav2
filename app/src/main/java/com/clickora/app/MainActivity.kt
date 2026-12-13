@@ -7,6 +7,8 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,7 +49,10 @@ class MainActivity : ComponentActivity() {
                 onSurface = Color(0xFFF3F6FA), secondary = Muted
             )) {
                 Surface(Modifier.fillMaxSize(), color = Bg) {
-                    Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(48.dp).background(Brush.linearGradient(listOf(Silver, Color(0xFF778493))), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
                                 Text("C", color = Bg, fontSize = 29.sp, fontWeight = FontWeight.Black)
@@ -113,7 +118,7 @@ class MainActivity : ComponentActivity() {
                                     Icon(Icons.Rounded.Security, null, tint = Silver)
                                     Spacer(Modifier.width(9.dp))
                                     Text("TELEGRAM API", fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
-                                    Spacer(Modifier.weight(1f))
+                                    Spacer(Modifier.height(4.dp))
                                     if (credentialsSaved) Text("СОХРАНЕНО", color = Color(0xFF8FC7A5), fontSize = 10.sp)
                                 }
                                 Text("Введи данные своего приложения Telegram. API Hash будет зашифрован Android Keystore и не сохранится в открытом виде.", color = Muted, fontSize = 12.sp)
