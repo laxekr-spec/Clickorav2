@@ -6,29 +6,69 @@ import android.content.Context
 import android.content.Intent
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.database.ContentObserver
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Telephony
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import java.util.Calendar
 
 data class SmsStatsSnapshot(
  val sent:Int=0,val delivered:Int=0,val failed:Int=0,val unknown:Int=0,val threads:Int=0,
- val todaySent:Int=0,val todayDelivered:Int=0,val todayFailed:Int=0,val todayUnknown:Int=0,val todayThreads:Int=0
+ val todaySent:Int=0,val todayDelivered:Int=0,val todayFailed:Int=0,val todayUnknown:Int=0,val todayThreads:Int=0,
+ val accessError:String?=null
 )
 object SmsStatsReader{
- private const val PREFS="clickora_sms_manual_stats"
  fun read(context:Context):SmsStatsSnapshot{
-  val p=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
-  return SmsStatsSnapshot(
-   p.getInt("sent",0),p.getInt("delivered",0),p.getInt("failed",0),p.getInt("unknown",0),p.getInt("threads",0),
-   p.getInt("today_sent",0),p.getInt("today_delivered",0),p.getInt("today_failed",0),p.getInt("today_unknown",0),p.getInt("today_threads",0)
-  )
+  val start=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}.timeInMillis
+  var sent=0;var delivered=0;var failed=0;var unknown=0;var todaySent=0;var todayDelivered=0;var todayFailed=0;var todayUnknown=0
+  val allThreads=HashSet<Long>();val todayThreads=HashSet<Long>()
+  return try{
+   val projection=arrayOf(Telephony.Sms.TYPE,Telephony.Sms.DATE,Telephony.Sms.THREAD_ID,Telephony.Sms.STATUS)
+   context.contentResolver.query(
+    Telephony.Sms.CONTENT_URI,projection,
+    "${Telephony.Sms.TYPE} IN (?, ?)",
+    arrayOf(Telephony.Sms.MESSAGE_TYPE_SENT.toString(),Telephony.Sms.MESSAGE_TYPE_FAILED.toString()),
+    null
+   )?.use{cursor->
+    val typeCol=cursor.getColumnIndexOrThrow(Telephony.Sms.TYPE)
+    val dateCol=cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
+    val threadCol=cursor.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)
+    val statusCol=cursor.getColumnIndexOrThrow(Telephony.Sms.STATUS)
+    while(cursor.moveToNext()){
+     val type=cursor.getInt(typeCol);val date=cursor.getLong(dateCol);val thread=cursor.getLong(threadCol);val status=cursor.getInt(statusCol)
+     if(thread>=0)allThreads.add(thread)
+     val isToday=date>=start
+     if(isToday&&thread>=0)todayThreads.add(thread)
+     if(type==Telephony.Sms.MESSAGE_TYPE_FAILED||status==Telephony.Sms.STATUS_FAILED){
+      failed++;if(isToday)todayFailed++
+     }else{
+      sent++;if(isToday)todaySent++
+      when(status){
+       Telephony.Sms.STATUS_COMPLETE->{delivered++;if(isToday)todayDelivered++}
+       else->{unknown++;if(isToday)todayUnknown++}
+      }
+     }
+    }
+   }
+   SmsStatsSnapshot(sent,delivered,failed,unknown,allThreads.size,todaySent,todayDelivered,todayFailed,todayUnknown,todayThreads.size)
+  }catch(e:SecurityException){
+   SmsStatsSnapshot(accessError="Android не предоставил Clickora доступ к SMS: ${e.message?: "доступ запрещён"}")
+  }catch(e:Exception){
+   SmsStatsSnapshot(accessError="Не удалось прочитать системную SMS-базу: ${e.message?:e.javaClass.simpleName}")
+  }
  }
- fun save(context:Context,s:SmsStatsSnapshot){
-  context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit()
-   .putInt("sent",s.sent).putInt("delivered",s.delivered).putInt("failed",s.failed).putInt("unknown",s.unknown).putInt("threads",s.threads)
-   .putInt("today_sent",s.todaySent).putInt("today_delivered",s.todayDelivered).putInt("today_failed",s.todayFailed).putInt("today_unknown",s.todayUnknown).putInt("today_threads",s.todayThreads).apply()
+ fun observe(context:Context,onChanged:()->Unit):ContentObserver{
+  val observer=object:ContentObserver(Handler(Looper.getMainLooper())){
+   override fun onChange(selfChange:Boolean){onChanged()}
+   override fun onChange(selfChange:Boolean,uri:android.net.Uri?){onChanged()}
+  }
+  context.contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI,true,observer)
+  return observer
  }
+ fun stopObserve(context:Context,observer:ContentObserver){try{context.contentResolver.unregisterContentObserver(observer)}catch(_:Exception){}}
 }
 object SmsReportScheduler{
  private const val PREFS="clickora_sms_report"
@@ -47,14 +87,20 @@ class SmsDailyReportReceiver:BroadcastReceiver(){
  override fun onReceive(context:Context,intent:Intent?){
   val prefs=context.getSharedPreferences("clickora_sms_report",Context.MODE_PRIVATE)
   if(!prefs.getBoolean("enabled",false))return
-  val s=SmsStatsReader.read(context)
-  val report="Google Messages (введённая статистика) за день: отправлено "+s.todaySent+", доставлено "+s.todayDelivered+", ошибок "+s.todayFailed+", без отчёта "+s.todayUnknown+", диалогов "+s.todayThreads+"."
-  prefs.edit().putString("last_report",report).putLong("last_report_at",System.currentTimeMillis()).apply()
-  val manager=context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-  if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(NotificationChannel("clickora_sms_daily","Отчёты Google SMS",NotificationManager.IMPORTANCE_DEFAULT))
-  val notification=NotificationCompat.Builder(context,"clickora_sms_daily").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Ежедневный отчёт Clickora").setContentText(report).setStyle(NotificationCompat.BigTextStyle().bigText(report)).setAutoCancel(true).build()
-  try{NotificationManagerCompat.from(context).notify(7104,notification)}catch(_:SecurityException){}
-  SmsReportScheduler.scheduleNext(context,prefs.getInt("hour",20),prefs.getInt("minute",0))
+  val pending=goAsync()
+  Thread{
+   try{
+    val s=SmsStatsReader.read(context)
+    val report=if(s.accessError!=null)"Ежедневный отчёт Google SMS недоступен: ${s.accessError}" else
+     "Автостатистика SMS за день: отправлено ${s.todaySent}, подтверждено статусом сети ${s.todayDelivered}, ошибок ${s.todayFailed}, без отчёта о доставке ${s.todayUnknown}, диалогов ${s.todayThreads}. RCS не включён."
+    prefs.edit().putString("last_report",report).putLong("last_report_at",System.currentTimeMillis()).apply()
+    val manager=context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(NotificationChannel("clickora_sms_daily","Отчёты Google SMS",NotificationManager.IMPORTANCE_DEFAULT))
+    val notification=NotificationCompat.Builder(context,"clickora_sms_daily").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Ежедневный отчёт Clickora").setContentText(report).setStyle(NotificationCompat.BigTextStyle().bigText(report)).setAutoCancel(true).build()
+    try{NotificationManagerCompat.from(context).notify(7104,notification)}catch(_:SecurityException){}
+    SmsReportScheduler.scheduleNext(context,prefs.getInt("hour",20),prefs.getInt("minute",0))
+   }finally{pending.finish()}
+  }.start()
  }
 }
 class SmsReportBootReceiver:BroadcastReceiver(){
