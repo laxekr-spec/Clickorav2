@@ -66,6 +66,16 @@ class MainActivity:ComponentActivity(){
    var logs by remember{mutableStateOf(listOf("Clickora запущена"))}
    var status by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)}
    val scope=rememberCoroutineScope();val tg by TelegramRuntime.state.collectAsState()
+   val accounts by TelegramRuntime.accounts.collectAsState()
+   val activeAccountId by TelegramRuntime.activeAccountId.collectAsState()
+   var matchMode by remember{mutableStateOf(prefs.getString("match_mode","contains")?:"contains")}
+   var caseSensitive by remember{mutableStateOf(false)}
+   var exactButton by remember{mutableStateOf(true)}
+   var clickOnce by remember{mutableStateOf(true)}
+   var maxClicks by remember{mutableIntStateOf(1)}
+   var delayMs by remember{mutableIntStateOf(0)}
+   var chatMessages by remember{mutableStateOf<List<ChatMessage>>(emptyList())}
+   var chatDraft by remember{mutableStateOf("")}
    val p=palette(theme);val scheme=if(theme=="light")lightColorScheme(primary=p.accent,background=p.bg,surface=p.panel,onPrimary=Color.White,onBackground=p.fg,onSurface=p.fg) else darkColorScheme(primary=p.glow,background=p.bg,surface=p.panel,onPrimary=Color.White,onBackground=p.fg,onSurface=p.fg,secondary=Muted)
    fun log(s:String){logs=(listOf(s)+logs).take(100)}
    LaunchedEffect(bots){prefs.edit().putString("bots",saveBots(bots)).apply();if(bots.none{it.chatId==selected})selected=bots.firstOrNull()?.chatId?:0L;prefs.edit().putLong("selected_bot",selected).apply()}
@@ -76,6 +86,14 @@ class MainActivity:ComponentActivity(){
    LaunchedEffect(enabled){prefs.edit().putBoolean("scenario_enabled",enabled).apply()}
    LaunchedEffect(backgroundWork){prefs.edit().putBoolean("background_work",backgroundWork).apply()}
    LaunchedEffect(Unit){if(SecureTelegramCredentials.hasSaved(this@MainActivity))TelegramRuntime.start(this@MainActivity)}
+   LaunchedEffect(activeAccountId,selected,tg.authorized){
+    if(selected!=0L&&tg.authorized){
+     try {
+      chatMessages=TelegramRuntime.chatHistory(selected,activeAccountId)
+      TelegramRuntime.incomingMessages.collect{m->if(m.accountId==activeAccountId&&m.chatId==selected)chatMessages=(chatMessages.filterNot{it.messageId==m.messageId}+m).takeLast(120)}
+     } catch(_:Exception){}
+    }
+   }
    MaterialTheme(colorScheme=scheme){Surface(Modifier.fillMaxSize(),color=p.bg){
     Column(Modifier.fillMaxSize()){
      Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically){

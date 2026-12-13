@@ -101,7 +101,7 @@ object TelegramRuntime {
   try {
    val me=s.client.send(TdApi.GetMe()) as TdApi.User
    val p=me.profilePhoto?.small
-   s.profile=TelegramAccount(s.id,me.id,me.firstName,me.lastName,me.usernames?.activeUsernames?.firstOrNull()?:me.username,me.phoneNumber,status="Telegram подключён",authorized=true)
+   s.profile=TelegramAccount(s.id,me.id,me.firstName,me.lastName,me.usernames?.activeUsernames?.firstOrNull().orEmpty(),me.phoneNumber,status="Telegram подключён",authorized=true)
    publishAccounts()
    if(p!=null){s.avatarFileId=p.id;val f=s.client.send(TdApi.DownloadFile(p.id,32,0,0,true)) as? TdApi.File;if(f?.local?.isDownloadingCompleted==true){s.profile=s.profile.copy(photoPath=f.local.path);publishAccounts()}}
   }catch(e:Exception){s.state.value=TelegramUiState(status="Профиль: \${e.message}",authorized=true);publishActive()}
