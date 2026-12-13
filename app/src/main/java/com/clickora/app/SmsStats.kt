@@ -195,7 +195,10 @@ object SmsStatsReader {
             override fun onChange(selfChange: Boolean) = onChanged()
             override fun onChange(selfChange: Boolean, uri: Uri?) = onChanged()
         }
-        context.contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
+        // Listen to every provider URI queried by read(), not only the base SMS URI.
+        sourceUris.distinct().forEach { uri ->
+            context.contentResolver.registerContentObserver(uri, true, observer)
+        }
         return observer
     }
 
