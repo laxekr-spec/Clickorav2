@@ -332,7 +332,7 @@ class MainActivity:ComponentActivity(){
   Text("Google SMS",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
   Text("Локальная статистика SMS. Текст сообщений и содержимое переписок не читаются.",fontSize=12.sp,color=Muted)
   if(!permitted){
-   Surface(color=p.panel,shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Icon(Icons.Rounded.Sms,color=p.glow,contentDescription=null,modifier=Modifier.size(32.dp));Text("Нужен доступ к SMS",color=p.fg,fontWeight=FontWeight.Bold);Text("Разрешение READ_SMS используется только для подсчёта отправленных сообщений, статусов и количества диалогов.",color=Muted,fontSize=12.sp);Button(onClick={permissionLauncher.launch(Manifest.permission.READ_SMS)},colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Text("Разрешить доступ")}}}
+   Surface(color=p.panel,shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Icon(Icons.Rounded.Sms,contentDescription=null,tint=p.glow,modifier=Modifier.size(32.dp));Text("Нужен доступ к SMS",color=p.fg,fontWeight=FontWeight.Bold);Text("Разрешение READ_SMS используется только для подсчёта отправленных сообщений, статусов и количества диалогов.",color=Muted,fontSize=12.sp);Button(onClick={permissionLauncher.launch(Manifest.permission.READ_SMS)},colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Text("Разрешить доступ")}}}
   }else{
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
     SmsMetric(p,"Отправлено",stats.sent.toString(),Icons.Rounded.Send,Modifier.weight(1f))
