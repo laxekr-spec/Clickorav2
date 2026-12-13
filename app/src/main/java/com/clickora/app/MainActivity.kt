@@ -156,7 +156,7 @@ class MainActivity:ComponentActivity(){
    Text(status,color=p.glow,fontSize=10.sp,maxLines=2)
   }
   Text("Выбранный бот",color=p.fg,fontWeight=FontWeight.Bold,fontSize=15.sp)
-  Surface(onClick=onBots,color=p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(48.dp).background(p.accent.copy(alpha=.18f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.SmartToy,null,tint=p.glow,modifier=Modifier.size(27.dp))};Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(bot?.title?:"Бот не выбран",color=p.fg,fontWeight=FontWeight.SemiBold);Text(bot?.let{"@${it.username}"}?:"Добавьте Telegram-бота",color=Muted,fontSize=11.sp)};Icon(Icons.Rounded.ChevronRight,null,tint=Muted)}}
+  Surface(onClick=onBots,color=p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){if(bot?.avatarPath!=null)AsyncImage(model=File(bot.avatarPath),contentDescription=bot.title,modifier=Modifier.size(48.dp).background(p.accent.copy(alpha=.18f),CircleShape))else Box(Modifier.size(48.dp).background(p.accent.copy(alpha=.18f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.SmartToy,null,tint=p.glow,modifier=Modifier.size(27.dp))};Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(bot?.title?:"Бот не выбран",color=p.fg,fontWeight=FontWeight.SemiBold);Text(bot?.let{"@${it.username}"}?:"Добавьте Telegram-бота",color=Muted,fontSize=11.sp)};Icon(Icons.Rounded.ChevronRight,null,tint=Muted)}}
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Metric(p,"Проверок","—",Icons.Rounded.Refresh,Modifier.weight(1f));Metric(p,"Успешных",buttonCount.toString(),Icons.Rounded.CheckCircle,Modifier.weight(1f));Metric(p,"Ошибок","—",Icons.Rounded.ErrorOutline,Modifier.weight(1f))}
   Text("Быстрый доступ",color=p.fg,fontWeight=FontWeight.Bold,fontSize=15.sp)
   HomeAction(p,"Настроить ботов","Выбрать бота для сценария",Icons.Rounded.SmartToy,onBots)
@@ -242,7 +242,7 @@ class MainActivity:ComponentActivity(){
   }
   Spacer(Modifier.height(10.dp))
   if(bot==null){Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text("Открой «Боты» и выбери Telegram-бота",color=Muted,textAlign=TextAlign.Center)}} else {
-   LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=8.dp)){
+   if(messages.isEmpty())Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Rounded.Forum,null,tint=p.glow,modifier=Modifier.size(38.dp));Spacer(Modifier.height(8.dp));Text("Сообщений пока нет",color=p.fg,fontWeight=FontWeight.SemiBold);Text("Когда бот пришлёт сообщение, оно появится здесь",color=Muted,fontSize=11.sp,textAlign=TextAlign.Center)}} else LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=8.dp)){
     items(messages,key={it.messageId}){msg->
      Row(Modifier.fillMaxWidth(),horizontalArrangement=if(msg.outgoing)Arrangement.End else Arrangement.Start){
       Column(Modifier.widthIn(max=310.dp).background(if(msg.outgoing)p.accent.copy(alpha=.22f) else p.panel,RoundedCornerShape(16.dp)).border(1.dp,if(msg.outgoing)p.glow.copy(alpha=.18f) else Color.White.copy(alpha=.05f),RoundedCornerShape(16.dp)).padding(11.dp)){
