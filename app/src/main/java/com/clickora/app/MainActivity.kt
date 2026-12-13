@@ -158,11 +158,10 @@ class MainActivity:ComponentActivity(){
   Text("Выбранный бот",color=p.fg,fontWeight=FontWeight.Bold,fontSize=15.sp)
   Surface(onClick=onBots,color=p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){if(bot?.avatarPath!=null)AsyncImage(model=File(bot.avatarPath),contentDescription=bot.title,modifier=Modifier.size(48.dp).background(p.accent.copy(alpha=.18f),CircleShape))else Box(Modifier.size(48.dp).background(p.accent.copy(alpha=.18f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.SmartToy,null,tint=p.glow,modifier=Modifier.size(27.dp))};Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(bot?.title?:"Бот не выбран",color=p.fg,fontWeight=FontWeight.SemiBold);Text(bot?.let{"@${it.username}"}?:"Добавьте Telegram-бота",color=Muted,fontSize=11.sp)};Icon(Icons.Rounded.ChevronRight,null,tint=Muted)}}
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Metric(p,"Проверок","—",Icons.Rounded.Refresh,Modifier.weight(1f));Metric(p,"Успешных",buttonCount.toString(),Icons.Rounded.CheckCircle,Modifier.weight(1f));Metric(p,"Ошибок","—",Icons.Rounded.ErrorOutline,Modifier.weight(1f))}
-  Text("Быстрый доступ",color=p.fg,fontWeight=FontWeight.Bold,fontSize=15.sp)
-  HomeAction(p,"Настроить ботов","Выбрать бота для сценария",Icons.Rounded.SmartToy,onBots)
-  HomeAction(p,"Настроить сценарий","Текст сообщения, callback и условия",Icons.Rounded.Tune,onScenario)
-  HomeAction(p,"Открыть чат","Переписка и callback-кнопки выбранного бота",Icons.Rounded.Chat,onChat)
-  HomeAction(p,"Журнал действий","Посмотреть события и результаты",Icons.Rounded.ReceiptLong,onLog)
+  Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
+   OutlinedButton(onClick=onChat,modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=p.glow)){Icon(Icons.Rounded.Chat,null);Spacer(Modifier.width(6.dp));Text("Открыть чат")}
+   Button(onClick=onScenario,modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Icon(Icons.Rounded.Tune,null);Spacer(Modifier.width(6.dp));Text("Сценарий")}
+  }
  }
 }
 @Composable private fun Metric(p:Palette,label:String,value:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier){Column(modifier.background(p.panel,RoundedCornerShape(15.dp)).padding(12.dp)){Icon(icon,null,tint=p.glow,modifier=Modifier.size(18.dp));Spacer(Modifier.height(7.dp));Text(value,color=p.fg,fontSize=19.sp,fontWeight=FontWeight.Bold);Text(label,color=Muted,fontSize=9.sp)}}
