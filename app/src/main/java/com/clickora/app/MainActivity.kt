@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import coil.compose.AsyncImage
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +86,7 @@ class MainActivity:ComponentActivity(){
      }
      Box(Modifier.weight(1f)){
       when(page){
-       "Главная"->HomePage(p,tg.status,tg.authorized,bots.firstOrNull{it.chatId==selected},bots.size,found.size,enabled,{enabled=!enabled;log(if(enabled)"Сценарий включён" else "Сценарий остановлен")},{page="Боты"},{page="Журнал"})
+       "Главная"->HomePage(p,tg.status,tg.authorized,bots.firstOrNull{it.chatId==selected},bots.size,found.size,enabled,{if(!enabled){if(selected==0L||messageNeedle.isBlank()||buttonNeedle.isBlank()){status="Выбери бота и задай текст сообщения и callback-кнопки"}else{val scenario=JSONObject().put("id","main").put("enabled",true).put("accountId",activeAccountId).put("chatId",selected).put("messageText",messageNeedle).put("buttonText",buttonNeedle).put("matchMode",matchMode).put("caseSensitive",caseSensitive).put("exactButton",exactButton).put("clickOnce",clickOnce).put("maxClicks",maxClicks).put("delayMs",delayMs);prefs.edit().putString("scenarios",JSONArray().put(scenario).toString()).apply();try{ClickoraMonitorService.start(this@MainActivity);enabled=true;log("Фоновый мониторинг запущен")}catch(e:Exception){status=e.message?:"Не удалось запустить сервис"}}}else{ClickoraMonitorService.stop(this@MainActivity);enabled=false;log("Мониторинг остановлен")}},{page="Боты"},{page="Журнал"})
        "Боты"->BotsPage(p,bots,selected,botInput,{botInput=it},botSearch,{botSearch=it},{selected=it},{
         if(!tg.authorized)status="Сначала подключи Telegram в настройках" else {busy=true;status="Ищем бота…";scope.launch{try{val b=TelegramRuntime.addBot(botInput);if(bots.none{it.chatId==b.chatId})bots=bots+b;selected=b.chatId;botInput="";status="Бот @\${b.username} добавлен";log(status)}catch(e:Exception){status=e.message?:"Не удалось добавить бота";log(status)};busy=false}}
        },{id->bots=bots.filterNot{it.chatId==id};log("Бот удалён")},busy)
@@ -94,13 +95,13 @@ class MainActivity:ComponentActivity(){
         if(bot==null)status="Сначала добавь и выбери бота" else {busy=true;status="Ищем сообщения и кнопки…";found=emptyList();scope.launch{try{found=TelegramRuntime.findCallbackButtons(bot,messageNeedle,buttonNeedle);status=if(found.isEmpty())"Подходящих callback-кнопок не найдено" else "Найдено кнопок: \${found.size}";log(status)}catch(e:Exception){status=e.message?:"Ошибка поиска";log(status)};busy=false}}
        },{button->busy=true;status="Отправляем callback…";scope.launch{try{status=TelegramRuntime.clickCallback(button);log("Callback: \${button.buttonText} — \${status}")}catch(e:Exception){status=e.message?:"Не удалось нажать кнопку";log(status)};busy=false}})
        "Журнал"->LogPage(p,logs)
-       else->SettingsPage(p,theme,{theme=it;prefs.edit().putString("theme",it).apply()},SecureTelegramCredentials.load(this@MainActivity)?.first?:"",SecureTelegramCredentials.hasSaved(this@MainActivity),tg,
+       else->SettingsPage(p,theme,{theme=it;prefs.edit().putString("theme",it).apply()},SecureTelegramCredentials.load(this@MainActivity)?.first?:"",SecureTelegramCredentials.hasSaved(this@MainActivity),tg,accounts,activeAccountId,{TelegramRuntime.addAccount(this@MainActivity);page="Настройки"},{id->TelegramRuntime.switchAccount(this@MainActivity,id)},{id->TelegramRuntime.removeAccount(this@MainActivity,id)},
         {id,hash->try{if(hash.isNotBlank())SecureTelegramCredentials.save(this@MainActivity,id,hash);TelegramRuntime.start(this@MainActivity)}catch(e:Exception){status=e.message?:"Ошибка сохранения API"}},
         {startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))},{SecureTelegramCredentials.clear(this@MainActivity);status="API-данные удалены. TDLib-сессия хранится отдельно."})
       }
      }
      NavigationBar(containerColor=p.panel,contentColor=p.fg,modifier=Modifier.height(66.dp)){
-      listOf(Triple("Главная",Icons.Rounded.Home,"Главная"),Triple("Боты",Icons.Rounded.SmartToy,"Боты"),Triple("Журнал",Icons.Rounded.ReceiptLong,"Журнал"),Triple("Настройки",Icons.Rounded.Settings,"Настройки")).forEach{(label,icon,target)->
+      listOf(Triple("Главная",Icons.Rounded.Home,"Главная"),Triple("Боты",Icons.Rounded.SmartToy,"Боты"),Triple("Чат",Icons.Rounded.Chat,"Чат"),Triple("Журнал",Icons.Rounded.ReceiptLong,"Журнал"),Triple("Настройки",Icons.Rounded.Settings,"Настройки")).forEach{(label,icon,target)->
        NavigationBarItem(selected=page==target,onClick={page=target},icon={Icon(icon,null)},label={Text(label,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=p.glow,selectedTextColor=p.glow,indicatorColor=p.accent.copy(alpha=.18f),unselectedIconColor=Muted,unselectedTextColor=Muted))
       }
      }
@@ -163,7 +164,7 @@ class MainActivity:ComponentActivity(){
 }
 @Composable private fun ToggleRow(p:Palette,label:String,value:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,color=p.fg,fontSize=13.sp,modifier=Modifier.weight(1f));Switch(checked=value,onCheckedChange=onChange,colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=p.accent))}}
 @Composable private fun LogPage(p:Palette,logs:List<String>){Column(Modifier.fillMaxSize().padding(16.dp)){Text("Журнал действий",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg);Spacer(Modifier.height(12.dp));LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(logs){Surface(color=p.panel,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.History,null,tint=p.glow);Spacer(Modifier.width(10.dp));Text(it,color=p.fg,fontSize=12.sp)}}}}}}
-@Composable private fun SettingsPage(p:Palette,theme:String,onTheme:(String)->Unit,apiId:String,credentialsSaved:Boolean,tg:TelegramUiState,onSaveApi:(String,String)->Unit,onAccessibility:()->Unit,onDeleteApi:()->Unit){
+@Composable private fun SettingsPage(p:Palette,theme:String,onTheme:(String)->Unit,apiId:String,credentialsSaved:Boolean,tg:TelegramUiState,accounts:List<TelegramAccount>,activeId:String,onAddAccount:()->Unit,onSwitchAccount:(String)->Unit,onRemoveAccount:(String)->Unit,onSaveApi:(String,String)->Unit,onAccessibility:()->Unit,onDeleteApi:()->Unit){
  var id by remember(apiId){mutableStateOf(apiId)};var hash by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var code by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
   Text("Настройки",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg);Text("Тема приложения",color=p.fg,fontWeight=FontWeight.SemiBold)
@@ -180,5 +181,6 @@ class MainActivity:ComponentActivity(){
   Text("API Hash хранится в Android Keystore. Локальная TDLib-сессия находится в приватном каталоге приложения.",color=Muted,fontSize=10.sp)
  }
 }
-private fun saveBots(bots:List<BotEntry>):String{val a=JSONArray();bots.forEach{a.put(JSONObject().put("id",it.chatId).put("username",it.username).put("title",it.title))};return a.toString()}
-private fun loadBots(raw:String):List<BotEntry> = try{val a=JSONArray(raw);(0 until a.length()).map{val x=a.getJSONObject(it);BotEntry(x.getLong("id"),x.getString("username"),x.getString("title"))}}catch(_:Exception){emptyList()}
+@Composable private fun ChatPage(p:Palette,bot:BotEntry?,messages:List<ChatMessage>,draft:String,onDraft:(String)->Unit,onSend:()->Unit){Column(Modifier.fillMaxSize().padding(12.dp)){Text(bot?.title?:"Выбери бота",fontSize=20.sp,fontWeight=FontWeight.Bold,color=p.fg);Text(bot?.let{"@${it.username}"}?:"Чат обновляется при получении событий TDLib",color=Muted,fontSize=11.sp);Spacer(Modifier.height(8.dp));LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){items(messages,key={it.messageId}){m->Row(Modifier.fillMaxWidth(),horizontalArrangement=if(m.outgoing)Arrangement.End else Arrangement.Start){Column(Modifier.widthIn(max=300.dp).background(if(m.outgoing)p.accent.copy(alpha=.25f) else p.panel,RoundedCornerShape(14.dp)).padding(10.dp)){Text(m.text.ifBlank{"Медиа/служебное сообщение"},color=p.fg,fontSize=13.sp);m.buttons.forEach{Text("▣ "+it,color=p.glow,fontSize=10.sp)}}}}};Row(verticalAlignment=Alignment.CenterVertically){OutlinedTextField(draft,onDraft,modifier=Modifier.weight(1f),placeholder={Text("Сообщение…")},singleLine=true);IconButton(onClick=onSend,enabled=draft.isNotBlank()){Icon(Icons.Rounded.Send,null,tint=p.glow)}}}}
+private fun saveBots(bots:List<BotEntry>):String{val a=JSONArray();bots.forEach{a.put(JSONObject().put("id",it.chatId).put("username",it.username).put("title",it.title).put("avatar",it.avatarPath).put("userId",it.userId))};return a.toString()}
+private fun loadBots(raw:String):List<BotEntry> = try{val a=JSONArray(raw);(0 until a.length()).map{val x=a.getJSONObject(it);BotEntry(x.getLong("id"),x.getString("username"),x.getString("title"),x.optString("avatar").takeIf{it.isNotBlank()&&it!="null"},x.optLong("userId"))}}catch(_:Exception){emptyList()}
