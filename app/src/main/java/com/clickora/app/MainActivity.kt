@@ -64,9 +64,10 @@ private fun palette(key:String):Palette=when(key){
  "light"->Palette(Color(0xFFF3F0F9),Color.White,Color(0xFFE9E3F3),Color(0xFF8138E8),Color(0xFFB66CFF),Color(0xFF20182C))
  else->Palette(Color(0xFF080615),Color(0xFF151126),Color(0xFF211638),Purple,Neon,Color.White)
 }
-private val themes=listOf("purple" to "Фиолетовая","anime" to "Аниме / Неон","sakura" to "Сакура","blue" to "Синяя","ocean" to "Океан","green" to "Зелёная","aurora" to "Северное сияние","red" to "Красная","sunset" to "Закат","gold" to "Золотая","cyber" to "Киберпанк","midnight" to "Полночь","lavender" to "Лаванда","gray" to "Серая")
+private val themes=listOf("purple" to "Obsidian Aurora","anime" to "Аниме / Неон","sakura" to "Сакура","blue" to "Синяя","ocean" to "Океан","green" to "Зелёная","aurora" to "Северное сияние","red" to "Красная","sunset" to "Закат","gold" to "Золотая","cyber" to "Киберпанк","midnight" to "Полночь","lavender" to "Лаванда","gray" to "Серая")
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
+  getSharedPreferences("clickora_economy",MODE_PRIVATE).edit().clear().apply()
   val prefs=getSharedPreferences("clickora",MODE_PRIVATE)
   setContent {
    var theme by remember{mutableStateOf(prefs.getString("theme","purple")?:"purple")}
@@ -175,7 +176,7 @@ class MainActivity:ComponentActivity(){
   }
   Text("Выбранный бот",color=p.fg,fontWeight=FontWeight.Bold,fontSize=15.sp)
   Surface(onClick=onBots,color=p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){if(bot?.avatarPath!=null)AsyncImage(model=File(bot.avatarPath),contentDescription=bot.title,modifier=Modifier.size(48.dp).background(p.accent.copy(alpha=.18f),CircleShape))else Box(Modifier.size(48.dp).background(p.accent.copy(alpha=.18f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.SmartToy,null,tint=p.glow,modifier=Modifier.size(27.dp))};Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(bot?.title?:"Бот не выбран",color=p.fg,fontWeight=FontWeight.SemiBold);Text(bot?.let{"@${it.username}"}?:"Добавьте Telegram-бота",color=Muted,fontSize=11.sp)};Icon(Icons.Rounded.ChevronRight,null,tint=Muted)}}
-  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Metric(p,"Проверок","—",Icons.Rounded.Refresh,Modifier.weight(1f));Metric(p,"Успешных",buttonCount.toString(),Icons.Rounded.CheckCircle,Modifier.weight(1f));Metric(p,"Ошибок","—",Icons.Rounded.ErrorOutline,Modifier.weight(1f))}
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Metric(p,"Ботов",botCount.toString(),Icons.Rounded.SmartToy,Modifier.weight(1f));Metric(p,"Кнопок",buttonCount.toString(),Icons.Rounded.TouchApp,Modifier.weight(1f));Metric(p,"Telegram",if(connected)"OK" else "—",Icons.Rounded.CheckCircle,Modifier.weight(1f))}
   Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
    OutlinedButton(onClick=onChat,modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=p.glow)){Icon(Icons.Rounded.Chat,null);Spacer(Modifier.width(6.dp));Text("Открыть чат")}
    Button(onClick=onScenario,modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Icon(Icons.Rounded.Tune,null);Spacer(Modifier.width(6.dp));Text("Сценарий")}

@@ -72,7 +72,7 @@ object TelegramRuntime {
      td.updates.collect { u ->
       when(u) {
        is TdApi.UpdateAuthorizationState -> handleAuthorization(s,u.authorizationState)
-       is TdApi.UpdateNewMessage -> {val m=u.message;incoming.emit(toChatMessage(s,m))}
+       is TdApi.UpdateNewMessage -> {val m=u.message;incoming.emit(toChatMessage(s,m,false));if(m.content is TdApi.MessagePhoto)scope.launch{try{val enriched=toChatMessage(s,m,true);if(enriched.imagePath!=null)incoming.emit(enriched)}catch(_:Exception){}}}
        is TdApi.UpdateMessageContent -> refreshMessageEvent(s,u.chatId,u.messageId)
        is TdApi.UpdateMessageEdited -> refreshMessageEvent(s,u.chatId,u.messageId)
        is TdApi.UpdateFile -> if(u.file.id==s.avatarFileId&&u.file.local.isDownloadingCompleted){s.profile=s.profile.copy(photoPath=u.file.local.path);publishAccounts()}
@@ -151,7 +151,7 @@ object TelegramRuntime {
  suspend fun chatHistory(chatId:Long,accountId:String=mutableActive.value,limit:Int=60):List<ChatMessage>{
   val client=requireClient(accountId)
   val h=client.send(TdApi.GetChatHistory(chatId,0L,0,limit.coerceIn(1,100),false)) as? TdApi.Messages?:return emptyList()
-  return h.messages.reversed().map{toChatMessage(client,it)}
+  return h.messages.reversed().map{toChatMessage(client,it,true)}
  }
  suspend fun awaitReady(accountId:String,timeoutMs:Long=30000):Boolean {
   val session=sessions[accountId]?:return false
@@ -170,10 +170,10 @@ object TelegramRuntime {
  private suspend fun refreshMessageEvent(s:AccountSession,chatId:Long,messageId:Long){
   try{val m=s.client.send(TdApi.GetMessage(chatId,messageId)) as? TdApi.Message?:return;incoming.emit(toChatMessage(s,m))}catch(_:Exception){}
  }
- private suspend fun toChatMessage(s:AccountSession,m:TdApi.Message):ChatMessage=toChatMessage(s.client,s.id,m)
- private suspend fun toChatMessage(client:TdClient,accountId:String,m:TdApi.Message):ChatMessage {
+ private suspend fun toChatMessage(s:AccountSession,m:TdApi.Message,loadImage:Boolean=true):ChatMessage=toChatMessage(s.client,s.id,m,loadImage)
+ private suspend fun toChatMessage(client:TdClient,accountId:String,m:TdApi.Message,loadImage:Boolean=true):ChatMessage {
   val imageId=when(val c=m.content){is TdApi.MessagePhoto->c.photo.sizes.maxByOrNull{it.width.toLong()*it.height.toLong()}?.photo?.id;else->null}
-  val path=imageId?.let{downloadFile(client,it)}
+  val path=if(loadImage)imageId?.let{downloadFile(client,it)} else null
   return ChatMessage(accountId,m.chatId,m.id,messageText(m),m.isOutgoing,m.date,callbackLabels(m),path)
  }
  private fun messageText(m:TdApi.Message):String=when(val c=m.content){
