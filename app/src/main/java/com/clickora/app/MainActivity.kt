@@ -327,7 +327,7 @@ private class CalcParser(private val s:String){
  fun parse():Double{val v=expr();ws();require(i==s.length){"Лишние символы"};require(v.isFinite()){"Число слишком большое"};return v}
  fun expr():Double{var v=term();while(true){v=when{eat('+')->v+term();eat('-')->v-term();else->return v}}}
  fun term():Double{var v=power();while(true){v=when{eat('*')->v*power();eat('/')->{val d=power();require(d!=0.0){"Деление на ноль"};v/d};eat('%')->{val d=power();require(d!=0.0){"Деление на ноль"};v%d};else->return v}}}
- fun power():Double{val v=unary();return if(eat('^'))kotlin.math.pow(v,power()) else v}
+ fun power():Double{val v=unary();return if(eat('^'))Math.pow(v,power()) else v}
  fun unary():Double{if(eat('+'))return unary();if(eat('-'))return -unary();return atom()}
  fun atom():Double{if(eat('(')){val v=expr();require(eat(')')){"Закрой скобку"};return v};ws();val st=i;while(i<s.length&&(s[i].isDigit()||s[i]=='.'||s[i]==','))i++;if(st==i){val name=s.drop(i).takeWhile{it.isLetter()}.lowercase();i+=name.length;return when(name){"pi","π"->Math.PI;"e"->Math.E;else->error("Неизвестная функция: $name")}};return s.substring(st,i).replace(',','.').toDoubleOrNull()?:error("Некорректное число")}
 }
