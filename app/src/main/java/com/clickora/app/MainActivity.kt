@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -109,7 +110,7 @@ class MainActivity:ComponentActivity(){
    var chatMessages by remember{mutableStateOf<List<ChatMessage>>(emptyList())}
    var chatDraft by remember{mutableStateOf("")}
    val accountBots=bots.filter{it.accountId==activeAccountId}
-   val p=palette(theme);val scheme=if(theme=="light")lightColorScheme(primary=p.accent,background=p.bg,surface=p.panel,onPrimary=Color.White,onBackground=p.fg,onSurface=p.fg) else darkColorScheme(primary=p.glow,background=p.bg,surface=p.panel,onPrimary=Color.White,onBackground=p.fg,onSurface=p.fg,secondary=Muted)
+   val p=palette(theme);val scheme=if(theme=="light")lightColorScheme(primary=p.accent,secondary=p.glow,background=p.bg,surface=p.panel,surfaceVariant=p.panel2,onPrimary=Color.White,onBackground=p.fg,onSurface=p.fg) else darkColorScheme(primary=p.accent,secondary=p.glow,background=p.bg,surface=p.panel,surfaceVariant=p.panel2,onPrimary=Color.White,onBackground=p.fg,onSurface=p.fg)
    fun log(s:String){logs=(listOf(s)+logs).take(100)}
    LaunchedEffect(bots){prefs.edit().putString("bots",saveBots(bots)).apply()}
    LaunchedEffect(activeAccountId,bots){val saved=prefs.getLong("selected_bot_$activeAccountId",0L);if(accountBots.none{it.chatId==saved})selected=accountBots.firstOrNull()?.chatId?:0L else selected=saved}
@@ -141,7 +142,7 @@ class MainActivity:ComponentActivity(){
      } catch(_:Exception){}
     }
    }
-   MaterialTheme(colorScheme=scheme){Surface(Modifier.fillMaxSize(),color=p.bg){
+   MaterialTheme(colorScheme=scheme,typography=Typography(defaultFontFamily=FontFamily.SansSerif)){Surface(Modifier.fillMaxSize(),color=p.bg){
     Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(p.bg,Color(0xFF17152F),Color(0xFF10182B))))){
      Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(p.panel.copy(alpha=.96f),p.bg.copy(alpha=.94f),p.panel2.copy(alpha=.96f)))).padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
       Box(Modifier.size(42.dp).background(Brush.linearGradient(listOf(p.accent,p.glow)),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.NearMe,null,tint=Color.White,modifier=Modifier.size(26.dp))}
@@ -193,11 +194,11 @@ class MainActivity:ComponentActivity(){
    Box(Modifier.size(82.dp).background(Brush.linearGradient(listOf(p.glow.copy(alpha=.5f),p.accent.copy(alpha=.22f))),CircleShape).border(1.dp,p.glow.copy(alpha=.45f),CircleShape),contentAlignment=Alignment.Center){if(p==palette("anime")||p==palette("sakura"))Image(painterResource(R.drawable.ic_mascot),contentDescription="Маскот Clickora",modifier=Modifier.size(78.dp))else Icon(if(enabled)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,null,tint=p.glow,modifier=Modifier.size(42.dp))}
    Spacer(Modifier.height(8.dp));Text(if(enabled)"Автоматизация активирована" else "Автоматизация остановлена",fontSize=18.sp,fontWeight=FontWeight.Bold,color=p.fg,textAlign=TextAlign.Center)
    Text(if(enabled)"Сценарий включён" else "Нажмите для запуска",fontSize=11.sp,color=Muted)
-   Spacer(Modifier.height(12.dp));Button(onClick=onToggle,colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(26.dp),modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){Icon(if(enabled)Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null);Spacer(Modifier.width(8.dp));Text(if(enabled)"Остановить" else "Запустить автоматизацию")}
+   Spacer(Modifier.height(12.dp));Button(onClick=onToggle,colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(26.dp),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Icon(if(enabled)Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null);Spacer(Modifier.width(8.dp));Text(if(enabled)"Остановить" else "Запустить автоматизацию")}
    Text(status,color=p.glow,fontSize=10.sp,maxLines=2)
   }
   Text("Выбранный бот",color=p.fg,fontWeight=FontWeight.Bold,fontSize=15.sp)
-  Surface(onClick=onBots,color=p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){if(bot?.avatarPath!=null)AsyncImage(model=File(bot.avatarPath),contentDescription=bot.title,modifier=Modifier.size(48.dp).background(p.accent.copy(alpha=.18f),CircleShape))else Box(Modifier.size(48.dp).background(p.accent.copy(alpha=.18f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.SmartToy,null,tint=p.glow,modifier=Modifier.size(27.dp))};Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(bot?.title?:"Бот не выбран",color=p.fg,fontWeight=FontWeight.SemiBold);Text(bot?.let{"@${it.username}"}?:"Добавьте Telegram-бота",color=Muted,fontSize=11.sp)};Icon(Icons.Rounded.ChevronRight,null,tint=Muted)}}
+  Surface(onClick=onBots,color=p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Color.White.copy(alpha=.07f),RoundedCornerShape(16.dp))){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){if(bot?.avatarPath!=null)AsyncImage(model=File(bot.avatarPath),contentDescription=bot.title,modifier=Modifier.size(48.dp).background(p.accent.copy(alpha=.18f),CircleShape))else Box(Modifier.size(48.dp).background(p.accent.copy(alpha=.18f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.SmartToy,null,tint=p.glow,modifier=Modifier.size(27.dp))};Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(bot?.title?:"Бот не выбран",color=p.fg,fontWeight=FontWeight.SemiBold);Text(bot?.let{"@${it.username}"}?:"Добавьте Telegram-бота",color=Muted,fontSize=11.sp)};Icon(Icons.Rounded.ChevronRight,null,tint=Muted)}}
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Metric(p,"Ботов",botCount.toString(),Icons.Rounded.SmartToy,Modifier.weight(1f));Metric(p,"Найдено",buttonCount.toString(),Icons.Rounded.TouchApp,Modifier.weight(1f));Metric(p,"Telegram",if(connected)"OK" else "—",Icons.Rounded.CheckCircle,Modifier.weight(1f))}
   Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
    OutlinedButton(onClick=onChat,modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=p.glow)){Icon(Icons.Rounded.Chat,null);Spacer(Modifier.width(6.dp));Text("Открыть чат")}
@@ -217,7 +218,7 @@ class MainActivity:ComponentActivity(){
   Button(onClick=onAdd,enabled=input.isNotBlank()&&!busy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(14.dp)){if(busy)CircularProgressIndicator(Modifier.size(17.dp),color=Color.White,strokeWidth=2.dp) else Icon(Icons.Rounded.Add,null);Spacer(Modifier.width(7.dp));Text("Добавить бота")}
   Text("Мои боты · ${filtered.size}",color=p.fg,fontWeight=FontWeight.Bold)
   LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.weight(1f)){items(filtered,key={it.chatId}){bot->
-   Surface(color=if(selected==bot.chatId)p.accent.copy(alpha=.22f) else p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().clickable{onSelect(bot.chatId)}.then(if(selected==bot.chatId)Modifier.border(1.dp,p.glow.copy(alpha=.65f),RoundedCornerShape(16.dp)) else Modifier)){
+   Surface(color=if(selected==bot.chatId)p.accent.copy(alpha=.22f) else p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().border(1.dp,if(selected==bot.chatId)p.glow.copy(alpha=.55f) else Color.White.copy(alpha=.07f),RoundedCornerShape(16.dp)).clickable{onSelect(bot.chatId)}.then(if(selected==bot.chatId)Modifier.border(1.dp,p.glow.copy(alpha=.65f),RoundedCornerShape(16.dp)) else Modifier)){
     Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){if(bot.avatarPath!=null)AsyncImage(model=bot.avatarPath?.let{File(it)},contentDescription=bot.title,modifier=Modifier.size(42.dp).background(p.panel2,CircleShape))else Box(Modifier.size(42.dp).background(p.accent.copy(alpha=.2f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.SmartToy,null,tint=p.glow)};Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(bot.title,color=p.fg,fontWeight=FontWeight.SemiBold);Text("@${bot.username}",color=Muted,fontSize=11.sp)};if(selected==bot.chatId)Icon(Icons.Rounded.CheckCircle,null,tint=p.glow) else Icon(Icons.Rounded.ChevronRight,null,tint=Muted);IconButton(onClick={onRemove(bot.chatId)}){Icon(Icons.Rounded.DeleteOutline,null,tint=Muted)}}
    }
   }}
@@ -245,7 +246,7 @@ class MainActivity:ComponentActivity(){
   Text("Последовательность после первой кнопки",color=p.fg,fontWeight=FontWeight.Bold)
   Text("Каждый шаг ждёт кнопку в том же или новом сообщении.",color=Muted,fontSize=11.sp)
   sequence.forEachIndexed{index,step->
-   Surface(color=p.panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()){
+   Surface(color=p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Color.White.copy(alpha=.07f),RoundedCornerShape(16.dp))){
     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
      Row(verticalAlignment=Alignment.CenterVertically){Text("Шаг ${index+2}",color=p.glow,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));IconButton(onClick={onSequence(sequence.filterIndexed{n,_->n!=index})}){Icon(Icons.Rounded.DeleteOutline,null,tint=Muted)}}
      OutlinedTextField(step.buttonText,{v->onSequence(sequence.toMutableList().also{it[index]=step.copy(buttonText=v)})},modifier=Modifier.fillMaxWidth(),label={Text("Текст inline-кнопки")},singleLine=true,shape=RoundedCornerShape(12.dp))
@@ -261,7 +262,7 @@ class MainActivity:ComponentActivity(){
   OutlinedTextField(finalMessage,onFinalMessage,modifier=Modifier.fillMaxWidth(),label={Text("Сообщение после цепочки (необязательно)")},placeholder={Text("Отправится после всех нажатий")},minLines=2,shape=RoundedCornerShape(14.dp))
   ToggleRow(p,"Активировать сценарий",enabled,onEnabled);ToggleRow(p,"Работа в фоне",background,onBackground)
   OutlinedButton(onClick=onSave,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp)){Icon(Icons.Rounded.Save,null);Spacer(Modifier.width(7.dp));Text("Сохранить настройки этого бота")}
-  Button(onClick=onScan,enabled=bots.isNotEmpty()&&!busy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(14.dp)){Icon(Icons.Rounded.Search,null);Spacer(Modifier.width(7.dp));Text("Найти сообщения и кнопки")}
+  Button(onClick=onScan,enabled=bots.isNotEmpty()&&!busy,modifier=Modifier.fillMaxWidth().heightIn(min=50.dp),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(26.dp)){Icon(Icons.Rounded.Search,null);Spacer(Modifier.width(7.dp));Text("Найти сообщения и кнопки")}
   if(status.isNotBlank())Text(status,color=p.glow,fontSize=11.sp)
   Text("Найденные callback-кнопки · ${found.size}",color=p.fg,fontWeight=FontWeight.Bold)
   found.forEach{b->Surface(color=p.panel,shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(13.dp)){Text(b.buttonText,color=p.fg,fontWeight=FontWeight.Bold);Text(b.messageText.ifBlank{"Сообщение без текста"},color=Muted,fontSize=11.sp,maxLines=2);Button(onClick={onClick(b)},enabled=!busy,colors=ButtonDefaults.buttonColors(containerColor=p.accent),modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.TouchApp,null);Spacer(Modifier.width(7.dp));Text("Нажать callback")}}}}
@@ -269,7 +270,7 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun ToggleRow(p:Palette,label:String,value:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,color=p.fg,fontSize=13.sp,modifier=Modifier.weight(1f));Switch(checked=value,onCheckedChange=onChange,colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=p.accent))}}
-@Composable private fun LogPage(p:Palette,logs:List<String>){Column(Modifier.fillMaxSize().padding(16.dp)){Text("Журнал действий",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg);Spacer(Modifier.height(12.dp));LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(logs){Surface(color=p.panel,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.History,null,tint=p.glow);Spacer(Modifier.width(10.dp));Text(it,color=p.fg,fontSize=12.sp)}}}}}}
+@Composable private fun LogPage(p:Palette,logs:List<String>){Column(Modifier.fillMaxSize().padding(16.dp)){Text("Журнал действий",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg);Spacer(Modifier.height(12.dp));LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(logs){Surface(color=p.panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Color.White.copy(alpha=.06f),RoundedCornerShape(14.dp))){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.History,null,tint=p.glow);Spacer(Modifier.width(10.dp));Text(it,color=p.fg,fontSize=12.sp)}}}}}}
 @Composable private fun SettingsPage(p:Palette,theme:String,onTheme:(String)->Unit,apiId:String,credentialsSaved:Boolean,tg:TelegramUiState,onAccounts:()->Unit,onSaveApi:(String,String)->Unit,onDeleteApi:()->Unit){
  var id by remember(apiId){mutableStateOf(apiId)};var hash by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var code by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
@@ -290,7 +291,7 @@ class MainActivity:ComponentActivity(){
  LaunchedEffect(bot?.chatId){if(messages.isNotEmpty())listState.scrollToItem(messages.lastIndex)}
  LaunchedEffect(messages.size){if(messages.isNotEmpty())listState.animateScrollToItem(messages.lastIndex)}
  Column(Modifier.fillMaxSize().background(p.bg).padding(horizontal=14.dp,vertical=8.dp)){
-  Surface(color=p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){
+  Surface(color=p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Color.White.copy(alpha=.07f),RoundedCornerShape(16.dp))){
    Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
     if(bot?.avatarPath!=null)AsyncImage(model=File(bot.avatarPath),contentDescription=bot.title,modifier=Modifier.size(44.dp).background(p.panel2,CircleShape)) else Box(Modifier.size(44.dp).background(p.accent.copy(alpha=.2f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.SmartToy,null,tint=p.glow)}
     Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(bot?.title?:"Бот не выбран",fontSize=16.sp,fontWeight=FontWeight.Bold,color=p.fg);Text(bot?.let{"@"+it.username}?: "Сначала выбери бота",color=Muted,fontSize=11.sp)}
@@ -324,7 +325,7 @@ class MainActivity:ComponentActivity(){
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Text("Аккаунты Telegram",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
   Text("Каждый аккаунт хранит собственную сессию и список ботов.",fontSize=12.sp,color=Muted)
-  Button(onClick=onAdd,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Icon(Icons.Rounded.PersonAdd,null);Spacer(Modifier.width(8.dp));Text("Добавить аккаунт")}
+  Button(onClick=onAdd,modifier=Modifier.fillMaxWidth().heightIn(min=50.dp),shape=RoundedCornerShape(26.dp),colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Icon(Icons.Rounded.PersonAdd,null);Spacer(Modifier.width(8.dp));Text("Добавить аккаунт")}
   accounts.forEach{account->
    Surface(color=if(account.accountId==activeId)p.accent.copy(alpha=.16f) else p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().clickable{onSwitch(account.accountId)}.then(if(account.accountId==activeId)Modifier.border(1.dp,p.glow.copy(alpha=.6f),RoundedCornerShape(18.dp)) else Modifier)){
     Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){
