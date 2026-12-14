@@ -96,8 +96,8 @@ class ClickoraMonitorService:Service(){
       val timeout=step.optLong("timeoutMs",30000L).coerceIn(1000L,120000L)
       val next=waitForSequenceButton(account,chatId,lastMessageId,nextButton,step.optString("messageMode","either"),timeout,baselineIds)
       if(next==null){
-       if(scenario.optBoolean("clickOnce",true))clicked.remove(key)
-       recordStatus("Цепочка остановлена: шаг "+(stepIndex+2)+" — кнопка «"+nextButton+"» не найдена")
+       if(scenario.optBoolean("clickOnce",true)&&scenario.optLong("targetMessageId",0L)<=0L)clicked.remove(key)
+       recordStatus("Цепочка остановлена: шаг "+(stepIndex+2)+" — кнопка «"+nextButton+"» не найдена; первое нажатие не будет повторено")
        updateNotification("Ожидание кнопки: "+nextButton)
        return
       }
