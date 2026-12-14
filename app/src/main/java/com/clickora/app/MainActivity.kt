@@ -241,6 +241,11 @@ class MainActivity:ComponentActivity(){
   }}
  }
 }
+@Composable private fun GlassPanel(p:Palette,content:@Composable ColumnScope.()->Unit){
+ Surface(color=Color.White.copy(alpha=.055f),shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Brush.linearGradient(listOf(Color.White.copy(alpha=.28f),p.glow.copy(alpha=.18f),Color.White.copy(alpha=.07f))),RoundedCornerShape(18.dp)),shadowElevation=8.dp){
+  Column(Modifier.background(Brush.linearGradient(listOf(Color.White.copy(alpha=.055f),p.accent.copy(alpha=.045f),Color.Transparent))).padding(13.dp),content=content)
+ }
+}
 @Composable private fun ScenarioPage(p:Palette,bots:List<BotEntry>,selected:Long,message:String,button:String,interval:Int,enabled:Boolean,background:Boolean,found:List<CallbackButtonInfo>,status:String,busy:Boolean,matchMode:String,caseSensitive:Boolean,exactButton:Boolean,clickOnce:Boolean,maxClicks:Int,delayMs:Int,onMatchMode:(String)->Unit,onCaseSensitive:(Boolean)->Unit,onExactButton:(Boolean)->Unit,onClickOnce:(Boolean)->Unit,onMaxClicks:(Int)->Unit,onDelayMs:(Int)->Unit,onBot:(Long)->Unit,onMessage:(String)->Unit,onButton:(String)->Unit,onInterval:(Int)->Unit,onEnabled:(Boolean)->Unit,onBackground:(Boolean)->Unit,triggerMode:String,onTriggerMode:(String)->Unit,triggers:List<Pair<String,String>>,activeTriggerId:String,onSelectTrigger:(String)->Unit,onAddTrigger:()->Unit,onSave:()->Unit,onScan:()->Unit,onClick:(CallbackButtonInfo)->Unit,targetMessageId:Long){
   val context=LocalContext.current
   var zoneId by remember{mutableStateOf(ZoneId.systemDefault().id)}
@@ -248,6 +253,19 @@ class MainActivity:ComponentActivity(){
   var scheduleStatus by remember{mutableStateOf("")}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
   Text("Настройка сценария",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg)
+  GlassPanel(p){
+   Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
+    Row(verticalAlignment=Alignment.CenterVertically){Text("Триггеры этого бота",color=p.fg,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));Text("${triggers.size}",color=p.glow)}
+    triggers.forEachIndexed{index,item->Surface(onClick={onSelectTrigger(item.first)},color=if(item.first==activeTriggerId)p.accent.copy(alpha=.22f) else Color.White.copy(alpha=.045f),shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth().border(1.dp,if(item.first==activeTriggerId)p.glow.copy(alpha=.7f) else Color.White.copy(alpha=.12f),RoundedCornerShape(12.dp))){Row(Modifier.padding(11.dp),verticalAlignment=Alignment.CenterVertically){Text("${index+1}.",color=p.glow);Spacer(Modifier.width(8.dp));Text(item.second.ifBlank{"Без названия"},color=p.fg,modifier=Modifier.weight(1f));if(item.first==activeTriggerId)Icon(Icons.Rounded.CheckCircle,null,tint=p.glow)}}}
+    OutlinedButton(onClick=onAddTrigger,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Add,null);Spacer(Modifier.width(6.dp));Text("Добавить триггер")}
+   }
+  }
+  Text("Режим работы",color=p.fg,fontWeight=FontWeight.SemiBold)
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
+   FilterChip(selected=triggerMode=="new_only",onClick={onTriggerMode("new_only")},label={Text("Только новые")},leadingIcon={Icon(Icons.Rounded.FlashOn,null)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=p.accent.copy(alpha=.28f),selectedLabelColor=p.glow))
+   FilterChip(selected=triggerMode=="matching",onClick={onTriggerMode("matching")},label={Text("По совпадению")},leadingIcon={Icon(Icons.Rounded.FilterAlt,null)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=p.accent.copy(alpha=.28f),selectedLabelColor=p.glow))
+  }
+  Text(if(triggerMode=="new_only")"Нажимает кнопку только в новых входящих сообщениях." else "Ищет совпадение текста сообщения и названия callback-кнопки.",color=Muted,fontSize=11.sp)
   Text("Бот",color=p.fg,fontWeight=FontWeight.SemiBold)
   var botMenu by remember{mutableStateOf(false)}
   Box{
