@@ -177,7 +177,8 @@ class MainActivity:ComponentActivity(){
        "Журнал"->LogPage(p,logs)
        "Калькулятор"->CalculatorPage(p)
        "Аккаунты"->AccountsPage(p,accounts,activeAccountId,tg,{TelegramRuntime.addAccount(this@MainActivity)},{id->TelegramRuntime.switchAccount(this@MainActivity,id)},{id->TelegramRuntime.removeAccount(this@MainActivity,id)})
-       else->SettingsPage(p,theme,{theme=it;prefs.edit().putString("theme",it).apply()},SecureTelegramCredentials.load(this@MainActivity)?.first?:"",SecureTelegramCredentials.hasSaved(this@MainActivity),tg,{page="Аккаунты"},
+       "Темы"->ThemePage(p,theme,{theme=it;prefs.edit().putString("theme",it).apply();page="Настройки"})
+       else->SettingsPage(p,theme,{page="Темы"},SecureTelegramCredentials.load(this@MainActivity)?.first?:"",SecureTelegramCredentials.hasSaved(this@MainActivity),tg,{page="Аккаунты"},{page="Журнал"},
         {id,hash->try{if(hash.isNotBlank())SecureTelegramCredentials.save(this@MainActivity,id,hash);TelegramRuntime.start(this@MainActivity)}catch(e:Exception){status=e.message?:"Ошибка сохранения API"}},
         {SecureTelegramCredentials.clear(this@MainActivity);status="API-данные удалены. TDLib-сессия хранится отдельно."})
       }
