@@ -32,8 +32,19 @@ object TelegramActionScheduler {
             .putExtra("message", message).putExtra("button", button).putExtra("text", text)
         val pending = PendingIntent.getBroadcast(context, id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        if (Build.VERSION.SDK_INT >= 23) alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
-        else alarm.set(AlarmManager.RTC_WAKEUP, at, pending)
+        val showAlarm = PendingIntent.getActivity(
+            context, id.hashCode() xor 0x51A7,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (Build.VERSION.SDK_INT >= 23) {
+            if (Build.VERSION.SDK_INT >= 31 && !alarm.canScheduleExactAlarms()) {
+                error("Разреши точные будильники для Clickora и повтори планирование")
+            }
+            alarm.setAlarmClock(AlarmManager.AlarmClockInfo(at, showAlarm), pending)
+        } else {
+            alarm.setExact(AlarmManager.RTC_WAKEUP, at, pending)
+        }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val list = try { JSONArray(prefs.getString("items", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         list.put(JSONObject().put("id", id).put("at", at).put("kind", if (action == ACTION_SEND) "send" else "callback")
