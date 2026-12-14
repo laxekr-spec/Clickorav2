@@ -170,7 +170,19 @@ class MainActivity:ComponentActivity(){
      }
      Box(Modifier.weight(1f)){
       when(page){
-       "Главная"->HomePage(p,tg.status,tg.authorized,accountBots.firstOrNull{it.chatId==selected},accountBots.size,found.size,enabled,{if(!enabled){if(!scenarioEnabled&&triggerItems.none{it.optBoolean("enabled",false)}){status="Сначала активируй и сохрани хотя бы один триггер"}else if(!backgroundWork){status="Включи «Работа в фоне» в настройке сценария"}else if(selected==0L||(triggerMode!="new_only"&&messageNeedle.isBlank())||buttonNeedle.isBlank()){status="Выбери бота и задай текст сообщения и callback-кнопки"}else{val scenarioId=activeTriggerId.ifBlank{activeAccountId+":"+selected+":"+System.currentTimeMillis()};activeTriggerId=scenarioId;val scenario=JSONObject().put("id",scenarioId).put("enabled",scenarioEnabled).put("accountId",activeAccountId).put("chatId",selected).put("targetMessageId",targetMessageId).put("messageText",messageNeedle).put("buttonText",buttonNeedle).put("triggerMode",triggerMode).put("matchMode",matchMode).put("caseSensitive",caseSensitive).put("exactButton",exactButton).put("clickOnce",clickOnce).put("maxClicks",maxClicks).put("delayMs",delayMs).put("cooldownMs",interval*1000L);val monitorPrefs=getSharedPreferences("clickora_monitor",MODE_PRIVATE);val oldScenarios=try{JSONArray(monitorPrefs.getString("scenarios","[]")?:"[]")}catch(_:Exception){JSONArray()};val merged=JSONArray();for(i in 0 until oldScenarios.length()){val oldScenario=oldScenarios.getJSONObject(i);if(oldScenario.optString("id")!=scenarioId)merged.put(oldScenario)};merged.put(scenario);monitorPrefs.edit().putString("scenarios",merged.toString()).apply();try{ClickoraMonitorService.start(this@MainActivity);enabled=true;log("Фоновый мониторинг запущен")}catch(e:Exception){status=e.message?:"Не удалось запустить сервис"}}}else{ClickoraMonitorService.stop(this@MainActivity);enabled=false;log("Мониторинг остановлен")}},{page="Боты"},{page="Чат"},{page="Сценарии"},{page="Журнал"})
+       "Главная"->HomePage(p,tg.status,tg.authorized,accountBots.firstOrNull{it.chatId==selected},accountBots.size,found.size,enabled,{
+        if(!enabled){
+         val monitorPrefs=getSharedPreferences("clickora_monitor",MODE_PRIVATE)
+         val saved=try{val a=JSONArray(monitorPrefs.getString("scenarios","[]")?:"[]");(0 until a.length()).map{a.getJSONObject(it)}}catch(_:Exception){emptyList()}
+         val active=saved.filter{it.optBoolean("enabled",false)}
+         if(active.isEmpty())status="Сначала включи и сохрани хотя бы один шаблон"
+         else if(!backgroundWork)status="Включи «Работа в фоне» в настройках"
+         else{
+          try{ClickoraMonitorService.start(this@MainActivity);enabled=true;log("Мониторинг запущен: одновременно активны ${active.size} шаблон(ов)")}
+          catch(e:Exception){status=e.message?:"Не удалось запустить сервис"}
+         }
+        }else{ClickoraMonitorService.stop(this@MainActivity);enabled=false;log("Мониторинг остановлен")}
+       },{page="Боты"},{page="Чат"},{page="Сценарии"},{page="Журнал"})
        "Боты"->BotsPage(p,accountBots,selected,botInput,{botInput=it},botSearch,{botSearch=it},{selected=it;page="Сценарии"},{
         if(!tg.authorized)status="Сначала подключи Telegram в настройках" else {busy=true;status="Ищем бота…";scope.launch{try{val b=TelegramRuntime.addBot(botInput);val owned=b.copy(accountId=activeAccountId);if(bots.none{it.chatId==owned.chatId&&it.accountId==activeAccountId})bots=bots+owned;selected=owned.chatId;botInput="";status="Бот @${b.username} добавлен";log(status)}catch(e:Exception){status=e.message?:"Не удалось добавить бота";log(status)};busy=false}}
        },{id->bots=bots.filterNot{it.chatId==id&&it.accountId==activeAccountId};log("Бот удалён")},busy)
