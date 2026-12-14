@@ -163,6 +163,22 @@ object TelegramRuntime {
   return h.messages.toList()
  }
  suspend fun getMessage(accountId:String,chatId:Long,messageId:Long):TdApi.Message?=requireClient(accountId).send(TdApi.GetMessage(chatId,messageId)) as? TdApi.Message
+ suspend fun resolveMessageLink(accountId:String,url:String,expectedChatId:Long):ChatMessage {
+  require(url.startsWith("https://t.me/")||url.startsWith("http://t.me/")||url.startsWith("tg://")){"Вставь ссылку Telegram на конкретное сообщение"}
+  val session=sessions[accountId]?:error("Telegram аккаунт не подключён")
+  check(session.state.value.authorized){"Сначала авторизуйся в Telegram"}
+  val info=session.client.send(TdApi.GetMessageLinkInfo(url.trim())) as? TdApi.MessageLinkInfo?:error("Telegram не смог распознать ссылку")
+  require(info.chatId==expectedChatId){"Ссылка ведёт не в выбранный чат. Выбери сообщение именно из этого бота."}
+  val message=info.message?:error("Сообщение по ссылке не найдено или недоступно этому аккаунту")
+  require(message.chatId==expectedChatId){"Ссылка ведёт в другой чат"}
+  require(callbackButtons(accountId,message).isNotEmpty()){"В выбранном сообщении нет callback-кнопок"}
+  return toChatMessage(session,message,false)
+ }
+ suspend fun getChatMessage(accountId:String,chatId:Long,messageId:Long):ChatMessage? {
+  val session=sessions[accountId]?:return null
+  val message=getMessage(accountId,chatId,messageId)?:return null
+  return toChatMessage(session,message,false)
+ }
  suspend fun sendText(chatId:Long,text:String,accountId:String=mutableActive.value){
   require(text.isNotBlank()){"Сообщение пустое"}
   val content=TdApi.InputMessageText(TdApi.FormattedText(text.trim(),emptyArray()),null,true)
