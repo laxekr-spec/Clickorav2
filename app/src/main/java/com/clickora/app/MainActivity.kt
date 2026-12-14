@@ -369,7 +369,7 @@ private class CalcParser(private val s:String){
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
    OutlinedButton(onClick={if(expression.isNotEmpty())expression=expression.dropLast(1)},modifier=Modifier.weight(1f)){Text("⌫")}
    OutlinedButton(onClick={expression="";error=""},modifier=Modifier.weight(1f)){Text("AC")}
-   Button(onClick={calculate},modifier=Modifier.weight(2f),colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Text("=")}
+   Button(onClick={calculate()},modifier=Modifier.weight(2f),colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Text("=")}
   }
   if(history.isNotEmpty()){Row(verticalAlignment=Alignment.CenterVertically){Text("История",fontWeight=FontWeight.Bold,color=p.fg,modifier=Modifier.weight(1f));TextButton(onClick={history=emptyList()}){Text("Очистить")}};history.forEach{h->Surface(color=p.panel,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth().clickable{expression=h.substringBefore(" = ");calculate()}){Text(h,color=Muted,modifier=Modifier.padding(12.dp),fontSize=12.sp)}}}
  }
