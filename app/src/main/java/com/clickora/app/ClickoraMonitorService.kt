@@ -95,8 +95,8 @@ class ClickoraMonitorService:Service(){
   }
   val button=candidates.first()
   val fingerprint=button.buttonText+":"+button.payload.contentHashCode()
-  if(activeButtons.putIfAbsent(messageKey,fingerprint)==fingerprint)return
-  if(activeButtons[messageKey]!=fingerprint)return
+  val previousFingerprint=activeButtons.put(messageKey,fingerprint)
+  if(previousFingerprint==fingerprint)return
 
   val cooldown=scenario.optLong("cooldownMs",0L).coerceIn(0L,3600000L)
   val now=System.currentTimeMillis()
