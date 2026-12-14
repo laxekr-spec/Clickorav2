@@ -169,7 +169,7 @@ class MainActivity:ComponentActivity(){
         val bot=accountBots.firstOrNull{it.chatId==selected}
         if(bot==null)status="Сначала добавь и выбери бота" else {busy=true;status="Ищем сообщения и кнопки…";found=emptyList();scope.launch{try{found=TelegramRuntime.findCallbackButtons(bot,messageNeedle,buttonNeedle);status=if(found.isEmpty())"Подходящих callback-кнопок не найдено" else "Найдено кнопок: ${found.size}";log(status)}catch(e:Exception){status=e.message?:"Ошибка поиска";log(status)};busy=false}}
        },{button->busy=true;status="Отправляем callback…";scope.launch{try{status=TelegramRuntime.clickCallback(button);log("Callback: ${button.buttonText} — ${status}")}catch(e:Exception){status=e.message?:"Не удалось нажать кнопку";log(status)};busy=false}})
-       "Чат"->ChatPage(p,accountBots.firstOrNull{it.chatId==selected},chatMessages,chatDraft,{chatDraft=it},{
+       "Чат"->ChatPage(p,accountBots,selected,accountBots.firstOrNull{it.chatId==selected},chatMessages,chatDraft,{selected=it},{chatDraft=it},{
         val bot=accountBots.firstOrNull{it.chatId==selected}
         if(bot==null)status="Сначала выбери бота" else if(!tg.authorized)status="Подключи Telegram" else {
          val outgoing=chatDraft.trim();if(outgoing.isNotEmpty()){chatDraft="";scope.launch{try{TelegramRuntime.sendText(bot.chatId,outgoing,activeAccountId);chatMessages=TelegramRuntime.chatHistory(bot.chatId,activeAccountId)}catch(e:Exception){status=e.message?:"Не удалось отправить сообщение"}}}
@@ -340,19 +340,33 @@ class MainActivity:ComponentActivity(){
   Text("API Hash хранится в Android Keystore. Локальная TDLib-сессия находится в приватном каталоге приложения.",color=Muted,fontSize=10.sp)
  }
 }
-@OptIn(ExperimentalFoundationApi::class) @Composable private fun ChatPage(p:Palette,bot:BotEntry?,messages:List<ChatMessage>,draft:String,onDraft:(String)->Unit,onSend:()->Unit,onCallback:(ChatMessage,String)->Unit,onTemplate:(ChatMessage,String)->Unit){
+@OptIn(ExperimentalFoundationApi::class) @Composable private fun ChatPage(p:Palette,bots:List<BotEntry>,selected:Long,bot:BotEntry?,messages:List<ChatMessage>,draft:String,onSelectBot:(Long)->Unit,onDraft:(String)->Unit,onSend:()->Unit,onCallback:(ChatMessage,String)->Unit,onTemplate:(ChatMessage,String)->Unit){
  val listState=rememberLazyListState()
+  var chatPickerOpen by remember{mutableStateOf(false)}
  LaunchedEffect(bot?.chatId){if(messages.isNotEmpty())listState.scrollToItem(messages.lastIndex)}
  LaunchedEffect(messages.size){if(messages.isNotEmpty())listState.animateScrollToItem(messages.lastIndex)}
  Column(Modifier.fillMaxSize().background(p.bg).padding(horizontal=14.dp,vertical=8.dp)){
-  Surface(color=p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Color.White.copy(alpha=.07f),RoundedCornerShape(16.dp))){
-   Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-    if(bot?.avatarPath!=null)AsyncImage(model=File(bot.avatarPath),contentDescription=bot.title,modifier=Modifier.size(44.dp).background(p.panel2,CircleShape)) else Box(Modifier.size(44.dp).background(p.accent.copy(alpha=.2f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.SmartToy,null,tint=p.glow)}
-    Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(bot?.title?:"Бот не выбран",fontSize=16.sp,fontWeight=FontWeight.Bold,color=p.fg);Text(bot?.let{"@"+it.username}?: "Сначала выбери бота",color=Muted,fontSize=11.sp)}
-    Icon(Icons.Rounded.Circle,null,tint=Color(0xFF42D995),modifier=Modifier.size(8.dp))
+   Box {
+    Surface(onClick={chatPickerOpen=true},color=p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Color.White.copy(alpha=.07f),RoundedCornerShape(16.dp))){
+     Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+      if(bot?.avatarPath!=null)AsyncImage(model=File(bot.avatarPath),contentDescription=bot.title,modifier=Modifier.size(44.dp).background(p.panel2,CircleShape)) else Box(Modifier.size(44.dp).background(p.accent.copy(alpha=.2f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.SmartToy,null,tint=p.glow)}
+      Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(bot?.title?:"Выбрать чат",fontSize=16.sp,fontWeight=FontWeight.Bold,color=p.fg);Text(bot?.let{"@"+it.username}?: "Нажми, чтобы выбрать чат с ботом",color=Muted,fontSize=11.sp)}
+      Icon(Icons.Rounded.ExpandMore,null,tint=p.glow)
+     }
+    }
+    DropdownMenu(expanded=chatPickerOpen,onDismissRequest={chatPickerOpen=false},modifier=Modifier.background(p.panel).heightIn(max=360.dp)){
+     if(bots.isEmpty())DropdownMenuItem(text={Text("Сначала добавь бота",color=Muted)},onClick={chatPickerOpen=false},enabled=false)
+     bots.forEach{item->
+      DropdownMenuItem(
+       text={Column{Text(item.title,color=p.fg);Text("@"+item.username,color=Muted,fontSize=11.sp)}},
+       leadingIcon={if(item.avatarPath!=null)AsyncImage(model=File(item.avatarPath),contentDescription=null,modifier=Modifier.size(34.dp).clip(CircleShape))else Icon(Icons.Rounded.SmartToy,null,tint=p.glow)},
+       trailingIcon={if(item.chatId==selected)Icon(Icons.Rounded.CheckCircle,null,tint=p.glow)},
+       onClick={onSelectBot(item.chatId);chatPickerOpen=false}
+      )
+     }
+    }
    }
-  }
-  Spacer(Modifier.height(10.dp))
+   Spacer(Modifier.height(10.dp))
   Text("Нажми кнопку для действия · зажми, чтобы добавить шаблон в автоматизацию",color=Muted,fontSize=10.sp)
   if(bot==null){Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text("Открой «Боты» и выбери Telegram-бота",color=Muted,textAlign=TextAlign.Center)}} else {
    if(messages.isEmpty())Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Rounded.Forum,null,tint=p.glow,modifier=Modifier.size(38.dp));Spacer(Modifier.height(8.dp));Text("Сообщений пока нет",color=p.fg,fontWeight=FontWeight.SemiBold);Text("Когда бот пришлёт сообщение, оно появится здесь",color=Muted,fontSize=11.sp,textAlign=TextAlign.Center)}} else LazyColumn(state=listState,modifier=Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=8.dp)){
