@@ -118,13 +118,22 @@ class MainActivity:ComponentActivity(){
    fun log(s:String){logs=(listOf(s)+logs).take(100)}
    LaunchedEffect(bots){prefs.edit().putString("bots",saveBots(bots)).apply()}
    LaunchedEffect(activeAccountId,bots){val saved=prefs.getLong("selected_bot_$activeAccountId",0L);if(accountBots.none{it.chatId==saved})selected=accountBots.firstOrNull()?.chatId?:0L else selected=saved}
-   LaunchedEffect(selected,activeAccountId){
-    prefs.edit().putLong("selected_bot_$activeAccountId",selected).apply()
-    if(selected!=0L){
-     val saved=try{val arr=JSONArray(getSharedPreferences("clickora_monitor",MODE_PRIVATE).getString("scenarios","[]")?:"[]");(0 until arr.length()).map{arr.getJSONObject(it)}.firstOrNull{it.optString("id")==activeAccountId+":"+selected}}catch(_:Exception){null}
-     if(saved!=null){messageNeedle=saved.optString("messageText","");targetMessageId=saved.optLong("targetMessageId",0L);buttonNeedle=saved.optString("buttonText","");matchMode=saved.optString("matchMode","contains");caseSensitive=saved.optBoolean("caseSensitive",false);exactButton=saved.optBoolean("exactButton",true);clickOnce=saved.optBoolean("clickOnce",true);maxClicks=saved.optInt("maxClicks",1000).let{if(it==1)1000 else it};delayMs=saved.optInt("delayMs",0);interval=(saved.optLong("cooldownMs",0L)/1000L).toInt().coerceIn(0,60);scenarioEnabled=saved.optBoolean("enabled",false)} else {targetMessageId=0L;messageNeedle="";buttonNeedle="";matchMode="contains";caseSensitive=false;exactButton=true;clickOnce=true;maxClicks=1000;delayMs=0;interval=0;scenarioEnabled=false}
+    fun applyTrigger(item:JSONObject){
+     activeTriggerId=item.optString("id",activeAccountId+":"+selected+":"+System.currentTimeMillis())
+     messageNeedle=item.optString("messageText","");targetMessageId=item.optLong("targetMessageId",0L);buttonNeedle=item.optString("buttonText","")
+     matchMode=item.optString("matchMode","contains");caseSensitive=item.optBoolean("caseSensitive",false);exactButton=item.optBoolean("exactButton",true)
+     clickOnce=item.optBoolean("clickOnce",true);maxClicks=item.optInt("maxClicks",1000).let{if(it==1)1000 else it};delayMs=item.optInt("delayMs",0)
+     interval=(item.optLong("cooldownMs",0L)/1000L).toInt().coerceIn(0,60);scenarioEnabled=item.optBoolean("enabled",false)
+     triggerMode=item.optString("triggerMode","matching")
     }
-   }
+    LaunchedEffect(selected,activeAccountId){
+     prefs.edit().putLong("selected_bot_$activeAccountId",selected).apply()
+     if(selected!=0L){
+      val all=try{val arr=JSONArray(getSharedPreferences("clickora_monitor",MODE_PRIVATE).getString("scenarios","[]")?:"[]");(0 until arr.length()).map{arr.getJSONObject(it)}.filter{it.optString("accountId","primary")==activeAccountId&&it.optLong("chatId")==selected}}catch(_:Exception){emptyList()}
+      triggerItems=all
+      if(all.isNotEmpty())applyTrigger(all.first()) else {activeTriggerId=activeAccountId+":"+selected+":"+System.currentTimeMillis();targetMessageId=0L;messageNeedle="";buttonNeedle="";matchMode="contains";triggerMode="matching";caseSensitive=false;exactButton=true;clickOnce=true;maxClicks=1000;delayMs=0;interval=0;scenarioEnabled=false}
+     } else {triggerItems=emptyList();activeTriggerId=""}
+    }
    LaunchedEffect(selected){prefs.edit().putLong("selected_bot",selected).apply()}
    LaunchedEffect(messageNeedle){prefs.edit().putString("message_filter",messageNeedle).apply()}
    LaunchedEffect(buttonNeedle){prefs.edit().putString("button_filter",buttonNeedle).apply()}
