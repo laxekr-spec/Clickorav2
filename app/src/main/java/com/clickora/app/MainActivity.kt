@@ -45,15 +45,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-private val Purple=Color(0xFF7967FF)
-private val Neon=Color(0xFF56E0C0)
-private val Muted=Color(0xFF9AAABD)
+private val Purple=Color(0xFF7950E8)
+private val Neon=Color(0xFFC084FC)
+private val Muted=Color(0xFFA0A3B8)
 private data class SequenceStep(val buttonText:String, val messageMode:String="either", val delayMs:Int=500, val timeoutMs:Int=30000)
 private data class Palette(val bg:Color,val panel:Color,val panel2:Color,val accent:Color,val glow:Color,val fg:Color)
 private fun palette(key:String):Palette {
  return when(key) {
   "blue" -> Palette(Color(0xFF071624),Color(0xFF102536),Color(0xFF18364A),Color(0xFF258BFF),Color(0xFF66D8FF),Color.White)
-  "purple" -> Palette(Color(0xFF080F1B),Color(0xFF111D2D),Color(0xFF1A2B40),Color(0xFF7967FF),Color(0xFF56E0C0),Color(0xFFF2F6FF))
+  "purple" -> Palette(Color(0xFF101028),Color(0xFF181830),Color(0xFF202438),Color(0xFF7950E8),Color(0xFFC084FC),Color(0xFFF4F4FA))
   "green" -> Palette(Color(0xFF06150F),Color(0xFF10251B),Color(0xFF183629),Color(0xFF16B86A),Color(0xFF62E6A3),Color.White)
   "red" -> Palette(Color(0xFF19090F),Color(0xFF2A111D),Color(0xFF381725),Color(0xFFEF3F70),Color(0xFFFF829F),Color.White)
   "gold" -> Palette(Color(0xFF191207),Color(0xFF2B2110),Color(0xFF3B2C15),Color(0xFFE7A82C),Color(0xFFFFD477),Color.White)
@@ -142,10 +142,10 @@ class MainActivity:ComponentActivity(){
     }
    }
    MaterialTheme(colorScheme=scheme){Surface(Modifier.fillMaxSize(),color=p.bg){
-    Column(Modifier.fillMaxSize()){
-     Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(p.panel,p.bg,p.panel2))).padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
+    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(p.bg,Color(0xFF17152F),Color(0xFF10182B))))){
+     Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(p.panel.copy(alpha=.96f),p.bg.copy(alpha=.94f),p.panel2.copy(alpha=.96f)))).padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
       Box(Modifier.size(42.dp).background(Brush.linearGradient(listOf(p.accent,p.glow)),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.NearMe,null,tint=Color.White,modifier=Modifier.size(26.dp))}
-      Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text("Clickora",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=p.fg);Text("TELEGRAM AUTOMATION",fontSize=9.sp,letterSpacing=1.8.sp,color=Muted)}
+      Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text("Clickora",fontSize=21.sp,fontWeight=FontWeight.Bold,color=p.fg,letterSpacing=(-.35).sp);Text("TELEGRAM AUTOMATION",fontSize=9.sp,letterSpacing=1.5.sp,color=p.glow.copy(alpha=.9f))}
       Box(Modifier.size(8.dp).background(if(tg.authorized)Color(0xFF42E69A) else Color(0xFF6D6879),CircleShape));Spacer(Modifier.width(6.dp));Text(if(tg.authorized)"Онлайн" else "Оффлайн",fontSize=11.sp,color=Muted)
       IconButton(onClick={page="Аккаунты"}){Icon(Icons.Rounded.AccountCircle,null,tint=p.glow)}
       IconButton(onClick={page="Настройки"}){Icon(Icons.Rounded.Settings,null,tint=p.glow)}
@@ -176,9 +176,9 @@ class MainActivity:ComponentActivity(){
         {SecureTelegramCredentials.clear(this@MainActivity);status="API-данные удалены. TDLib-сессия хранится отдельно."})
       }
      }
-     NavigationBar(containerColor=p.panel,contentColor=p.fg,modifier=Modifier.height(66.dp)){
+     NavigationBar(containerColor=Color(0xF2181A30),contentColor=p.fg,modifier=Modifier.height(68.dp)){
       listOf(Triple("Обзор",Icons.Rounded.Home,"Главная"),Triple("Боты",Icons.Rounded.SmartToy,"Боты"),Triple("Авто",Icons.Rounded.Bolt,"Сценарии"),Triple("Чаты",Icons.Rounded.ChatBubbleOutline,"Чат"),Triple("Кальк.",Icons.Rounded.Calculate,"Калькулятор")).forEach{(label,icon,target)->
-       NavigationBarItem(selected=page==target,onClick={page=target},icon={Icon(icon,null)},label={Text(label,fontSize=8.sp,maxLines=1)},colors=NavigationBarItemDefaults.colors(selectedIconColor=p.glow,selectedTextColor=p.glow,indicatorColor=p.accent.copy(alpha=.18f),unselectedIconColor=Muted,unselectedTextColor=Muted))
+       NavigationBarItem(selected=page==target,onClick={page=target},icon={Icon(icon,null)},label={Text(label,fontSize=8.sp,maxLines=1)},colors=NavigationBarItemDefaults.colors(selectedIconColor=p.glow,selectedTextColor=p.glow,indicatorColor=p.accent.copy(alpha=.24f),unselectedIconColor=Muted,unselectedTextColor=Muted))
       }
      }
      if(status.isNotBlank())Text(status,color=if(status.contains("ошиб",true)||status.contains("не удалось",true))Color(0xFFFF7788) else p.glow,fontSize=10.sp,modifier=Modifier.fillMaxWidth().background(p.panel).padding(horizontal=14.dp,vertical=5.dp),maxLines=2)
@@ -189,11 +189,11 @@ class MainActivity:ComponentActivity(){
 }
 @Composable private fun HomePage(p:Palette,status:String,connected:Boolean,bot:BotEntry?,botCount:Int,buttonCount:Int,enabled:Boolean,onToggle:()->Unit,onBots:()->Unit,onChat:()->Unit,onScenario:()->Unit,onLog:()->Unit){
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-  Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(p.panel2,p.panel,p.bg)),RoundedCornerShape(24.dp)).border(1.dp,p.glow.copy(alpha=.25f),RoundedCornerShape(24.dp)).padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){
+  Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(p.panel2,p.panel,p.bg)),RoundedCornerShape(20.dp)).border(1.dp,p.glow.copy(alpha=.25f),RoundedCornerShape(20.dp)).padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){
    Box(Modifier.size(82.dp).background(Brush.linearGradient(listOf(p.glow.copy(alpha=.5f),p.accent.copy(alpha=.22f))),CircleShape).border(1.dp,p.glow.copy(alpha=.45f),CircleShape),contentAlignment=Alignment.Center){if(p==palette("anime")||p==palette("sakura"))Image(painterResource(R.drawable.ic_mascot),contentDescription="Маскот Clickora",modifier=Modifier.size(78.dp))else Icon(if(enabled)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,null,tint=p.glow,modifier=Modifier.size(42.dp))}
    Spacer(Modifier.height(8.dp));Text(if(enabled)"Автоматизация активирована" else "Автоматизация остановлена",fontSize=18.sp,fontWeight=FontWeight.Bold,color=p.fg,textAlign=TextAlign.Center)
    Text(if(enabled)"Сценарий включён" else "Нажмите для запуска",fontSize=11.sp,color=Muted)
-   Spacer(Modifier.height(12.dp));Button(onClick=onToggle,colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()){Icon(if(enabled)Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null);Spacer(Modifier.width(8.dp));Text(if(enabled)"Остановить" else "Запустить автоматизацию")}
+   Spacer(Modifier.height(12.dp));Button(onClick=onToggle,colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(26.dp),modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){Icon(if(enabled)Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null);Spacer(Modifier.width(8.dp));Text(if(enabled)"Остановить" else "Запустить автоматизацию")}
    Text(status,color=p.glow,fontSize=10.sp,maxLines=2)
   }
   Text("Выбранный бот",color=p.fg,fontWeight=FontWeight.Bold,fontSize=15.sp)
