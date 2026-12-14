@@ -81,10 +81,11 @@ class ClickoraMonitorService:Service(){
        updateNotification("Ожидание кнопки: "+nextButton)
        return
       }
+      val baselineBeforeClick=TelegramRuntime.recentMessages(account,chatId,40).map{it.id}.toSet()
       val stepResult=TelegramRuntime.clickCallback(next)
       successfulClicks++
       lastMessageId=next.messageId
-      baselineIds=TelegramRuntime.recentMessages(account,chatId,40).map{it.id}.toSet()
+      baselineIds=baselineBeforeClick
       recordStatus("Шаг "+(stepIndex+2)+"/"+(steps.length()+1)+": "+next.buttonText+" · "+stepResult)
      }
     }
