@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
@@ -18,8 +19,8 @@ import java.util.concurrent.ConcurrentHashMap
 class ClickoraMonitorService:Service(){
  private val job=SupervisorJob()
  private val scope=CoroutineScope(job+Dispatchers.IO)
- private val clicked=ConcurrentHashMap.newKeySet<String>()
-  private val lastClickAt=ConcurrentHashMap<String,Long>()
+ private val activeButtons=ConcurrentHashMap<String,String>()
+ private val lastClickAt=ConcurrentHashMap<String,Long>()
  private var monitorJob:Job?=null
  override fun onBind(intent:Intent?):IBinder?=null
  override fun onCreate(){super.onCreate();createChannel()}
@@ -29,84 +30,103 @@ class ClickoraMonitorService:Service(){
   if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION_ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NOTIFICATION_ID,notification)
   TelegramRuntime.start(applicationContext)
   if(monitorJob?.isActive!=true)monitorJob=scope.launch{
-   TelegramRuntime.incomingMessages.collect{message->
-    try{processMessage(message)}
-    catch(e:Exception){recordStatus("Ошибка обработки нового сообщения: "+(e.message?:"неизвестно"));updateNotification("Ошибка обработки сообщения")}
+   launch {
+    TelegramRuntime.incomingMessages.collect{message->
+     try{processMessage(message,true)}
+     catch(e:Exception){recordStatus("Ошибка обработки нового сообщения: "+(e.message?:"неизвестно"));updateNotification("Ошибка обработки сообщения")}
+    }
+   }
+   // Проверяем закреплённое сообщение сразу и затем каждые 30 секунд.
+   while(isActive){
+    try{
+     for(scenario in loadScenarios()){
+      if(!scenario.optBoolean("enabled",false))continue
+      val targetId=scenario.optLong("targetMessageId",0L)
+      if(targetId<=0L)continue
+      val account=scenario.optString("accountId","primary")
+      val chatId=scenario.optLong("chatId",0L)
+      val pinned=TelegramRuntime.getChatMessage(account,chatId,targetId)?:continue
+      processMessage(pinned,false)
+     }
+    }catch(e:Exception){recordStatus("Проверка закреплённого сообщения: "+(e.message?:"ошибка"))}
+    delay(30_000L)
    }
   }
   return START_STICKY
  }
- private suspend fun processMessage(message:ChatMessage){
+ private suspend fun processMessage(message:ChatMessage,isNewMessage:Boolean){
   if(message.outgoing)return
-  for(scenario in loadScenarios()){
-   if(!scenario.optBoolean("enabled",false))continue
-   val account=scenario.optString("accountId","primary");val chatId=scenario.optLong("chatId",0L)
-   if(account!=message.accountId||chatId!=message.chatId)continue
-   if(!matches(message.text,scenario.optString("messageText",""),scenario))continue
-   val buttonNeedle=scenario.optString("buttonText","");if(buttonNeedle.isBlank())continue;val exact=scenario.optBoolean("exactButton",true);val sensitive=scenario.optBoolean("caseSensitive",false)
-   val maxClicks=scenario.optInt("maxClicks",1000).coerceIn(0,100000);val id=scenario.optString("id",account+":"+chatId+":"+buttonNeedle)
-   val stats=getSharedPreferences("clickora_monitor_stats",Context.MODE_PRIVATE);val clickCount=stats.getInt("clicks_"+id,0)
-   if(maxClicks>0&&clickCount>=maxClicks)continue
-   val key=id+":"+message.messageId
-   if(scenario.optBoolean("clickOnce",true)&&clicked.contains(key))continue
-   var resolved=TelegramRuntime.getMessage(account,chatId,message.messageId)
-   repeat(4){if(resolved==null){delay(250);resolved=TelegramRuntime.getMessage(account,chatId,message.messageId)}}
-   val m=resolved
-   if(m==null){recordStatus("Сообщение пока недоступно в TDLib; событие будет обработано при следующем обновлении");continue}
-   val candidates=TelegramRuntime.callbackButtons(account,m).filter{if(exact)it.buttonText.equals(buttonNeedle,!sensitive) else contains(it.buttonText,buttonNeedle,sensitive)}
-   if(candidates.isEmpty()){recordStatus("Совпало сообщение, но callback «"+buttonNeedle+"» не найден");continue}
-   val cooldown=scenario.optLong("cooldownMs",0L).coerceIn(0L,3600000L);val now=System.currentTimeMillis()
-   if(cooldown>0L&&now-(lastClickAt[id]?:0L)<cooldown)continue
-   if(scenario.optBoolean("clickOnce",true)&&!clicked.add(key))continue
-   val delayMs=scenario.optLong("delayMs",0L).coerceIn(0L,30000L);if(delayMs>0)delay(delayMs)
-   try{
-    val result=TelegramRuntime.clickCallback(candidates.first())
-    var lastMessageId=m.id
-    var successfulClicks=1
-    recordStatus("Шаг 1/"+(1+(scenario.optJSONArray("sequence")?.length()?:0))+": "+candidates.first().buttonText+" · "+result)
-    val steps=scenario.optJSONArray("sequence")
-    if(steps!=null){
-     for(stepIndex in 0 until steps.length()){
-      val step=steps.optJSONObject(stepIndex)?:continue
-      val nextButton=step.optString("buttonText","").trim()
-      if(nextButton.isBlank())continue
-      val pause=step.optLong("delayMs",500L).coerceIn(0L,30000L);if(pause>0)delay(pause)
-      val timeout=step.optLong("timeoutMs",30000L).coerceIn(1000L,120000L)
-      val next=waitForSequenceButton(account,chatId,lastMessageId,nextButton,step.optString("messageMode","either"),timeout)
-      if(next==null){if(scenario.optBoolean("clickOnce",true))clicked.remove(key);recordStatus("Цепочка остановлена: шаг "+(stepIndex+2)+" — кнопка «"+nextButton+"» не появилась за "+timeout+" мс");updateNotification("Ожидание кнопки: "+nextButton);return}
-      val stepResult=TelegramRuntime.clickCallback(next)
-      successfulClicks++
-      lastMessageId=next.messageId
-      recordStatus("Шаг "+(stepIndex+2)+"/"+(steps.length()+1)+": "+next.buttonText+" · "+stepResult)
-     }
-    }
-    val finalMessage=scenario.optString("finalMessage","").trim()
-    if(finalMessage.isNotBlank()){TelegramRuntime.sendText(chatId,finalMessage,account);recordStatus("Цепочка завершена, сообщение отправлено")}
-    val newCount=clickCount+successfulClicks;val total=stats.getInt("total_clicks",0)+successfulClicks
-    stats.edit().putInt("clicks_"+id,newCount).putInt("total_clicks",total).putString("last_status","Цепочка успешно завершена · "+candidates.first().buttonText).apply()
-    lastClickAt[id]=System.currentTimeMillis();recordStatus("Цепочка успешно завершена");updateNotification("Цепочка завершена")
-   }catch(e:Exception){if(scenario.optBoolean("clickOnce",true))clicked.remove(key);recordStatus("Ошибка callback: "+(e.message?:"неизвестно"));updateNotification("Ошибка callback: "+(e.message?.take(90)?:"неизвестно"))}
+  // Каждый включённый шаблон обрабатывается в отдельной coroutine:
+  // задержка одного шаблона не блокирует второй.
+  coroutineScope {
+   loadScenarios().filter{it.optBoolean("enabled",false)}.forEach { scenario ->
+    launch { processScenario(message,isNewMessage,scenario) }
+   }
   }
  }
- private suspend fun waitForSequenceButton(account:String,chatId:Long,previousMessageId:Long,needle:String,mode:String,timeoutMs:Long):CallbackButtonInfo?{
-  val deadline=System.currentTimeMillis()+timeoutMs
-  while(System.currentTimeMillis()<deadline){
-   if(mode=="same"||mode=="either"){
-    val same=TelegramRuntime.getMessage(account,chatId,previousMessageId)
-    if(same!=null){val match=TelegramRuntime.callbackButtons(account,same).firstOrNull{it.buttonText.contains(needle,true)};if(match!=null)return match}
-   }
-   if(mode=="new"||mode=="either"){
-    val messages=TelegramRuntime.recentMessages(account,chatId,30)
-    for(message in messages.filter{it.id!=previousMessageId&&it.id>previousMessageId}.sortedBy{it.id}){
-     val match=TelegramRuntime.callbackButtons(account,message).firstOrNull{it.buttonText.contains(needle,true)}
-     if(match!=null)return match
-    }
-   }
-   delay(500)
+
+ private suspend fun processScenario(message:ChatMessage,isNewMessage:Boolean,scenario:JSONObject){
+  val account=scenario.optString("accountId","primary")
+  val chatId=scenario.optLong("chatId",0L)
+  if(account!=message.accountId||chatId!=message.chatId)return
+  val triggerMode=scenario.optString("triggerMode","matching")
+  if(triggerMode=="new_only"&&!isNewMessage)return
+  val targetMessageId=scenario.optLong("targetMessageId",0L)
+  if(triggerMode!="new_only"&&targetMessageId>0L&&message.messageId!=targetMessageId)return
+  val messageNeedle=scenario.optString("messageText","").trim()
+  if(triggerMode!="new_only"&&messageNeedle.isNotBlank()&&!matches(message.text,messageNeedle,scenario))return
+
+  val buttonNeedle=scenario.optString("buttonText","").trim()
+  if(buttonNeedle.isBlank())return
+  val exact=scenario.optBoolean("exactButton",true)
+  val sensitive=scenario.optBoolean("caseSensitive",false)
+  val id=scenario.optString("id",account+":"+chatId+":"+buttonNeedle)
+  val messageKey=id+":"+message.messageId
+  val resolved=TelegramRuntime.getMessage(account,chatId,message.messageId)
+  if(resolved==null){recordStatus("Сообщение пока недоступно в TDLib; ожидаю обновление");return}
+  val candidates=TelegramRuntime.callbackButtons(account,resolved).filter{
+   if(exact)it.buttonText.equals(buttonNeedle,!sensitive) else contains(it.buttonText,buttonNeedle,sensitive)
   }
-  return null
+  if(candidates.isEmpty()){
+   // Запоминаем отсутствие кнопки: если Telegram добавит её снова в это же
+   // сообщение, следующий UpdateMessageReplyMarkup разрешит новое нажатие.
+   activeButtons.remove(messageKey)
+   return
+  }
+  val button=candidates.first()
+  val fingerprint=button.buttonText+":"+button.payload.contentHashCode()
+  val previousFingerprint=activeButtons.put(messageKey,fingerprint)
+  if(previousFingerprint==fingerprint)return
+
+  val cooldown=scenario.optLong("cooldownMs",0L).coerceIn(0L,3600000L)
+  val now=System.currentTimeMillis()
+  if(cooldown>0L&&now-(lastClickAt[id]?:0L)<cooldown)return
+  val delayMs=scenario.optLong("delayMs",0L).coerceIn(0L,30000L)
+  if(delayMs>0L)delay(delayMs)
+  try{
+   TelegramRuntime.clickCallback(button)
+   val stats=getSharedPreferences("clickora_monitor_stats",Context.MODE_PRIVATE)
+   stats.edit().putInt("clicks_"+id,stats.getInt("clicks_"+id,0)+1)
+    .putInt("total_clicks",stats.getInt("total_clicks",0)+1)
+    .putString("last_status","Callback нажата: "+button.buttonText).apply()
+   lastClickAt[id]=System.currentTimeMillis()
+   val event="✓ Кнопка нажата: "+button.buttonText
+   recordStatus(event)
+   appendImportantEvent(event)
+   Toast.makeText(applicationContext,event,Toast.LENGTH_SHORT).show()
+   updateNotification("Callback нажата: "+button.buttonText)
+  }catch(e:Exception){
+   activeButtons.remove(messageKey,fingerprint)
+   val event="✕ Не удалось нажать «"+button.buttonText+"»: "+(e.message?:"ошибка")
+   recordStatus(event)
+   appendImportantEvent(event)
+   Toast.makeText(applicationContext,event,Toast.LENGTH_SHORT).show()
+   updateNotification("Ошибка callback")
+  }
  }
+
  private fun recordStatus(value:String){getSharedPreferences("clickora_monitor_stats",Context.MODE_PRIVATE).edit().putString("last_status",value).apply()}
+  private fun appendImportantEvent(value:String){val prefs=getSharedPreferences("clickora_monitor_stats",Context.MODE_PRIVATE);val events=try{org.json.JSONArray(prefs.getString("important_events","[]")?:"[]")}catch(_:Exception){org.json.JSONArray()};events.put(org.json.JSONObject().put("time",System.currentTimeMillis()).put("text",value));while(events.length()>50)events.remove(0);prefs.edit().putString("important_events",events.toString()).apply()}
  private fun loadScenarios():List<JSONObject>{
   val raw=getSharedPreferences("clickora_monitor",Context.MODE_PRIVATE).getString("scenarios","[]")?:"[]"
   return try{val a=org.json.JSONArray(raw);(0 until a.length()).map{a.getJSONObject(it)}}catch(_:Exception){emptyList()}
