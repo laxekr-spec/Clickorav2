@@ -29,9 +29,26 @@ class ClickoraMonitorService:Service(){
   if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION_ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NOTIFICATION_ID,notification)
   TelegramRuntime.start(applicationContext)
   if(monitorJob?.isActive!=true)monitorJob=scope.launch{
-   TelegramRuntime.incomingMessages.collect{message->
-    try{processMessage(message)}
-    catch(e:Exception){recordStatus("Ошибка обработки нового сообщения: "+(e.message?:"неизвестно"));updateNotification("Ошибка обработки сообщения")}
+   launch {
+    TelegramRuntime.incomingMessages.collect{message->
+     try{processMessage(message)}
+     catch(e:Exception){recordStatus("Ошибка обработки нового сообщения: "+(e.message?:"неизвестно"));updateNotification("Ошибка обработки сообщения")}
+    }
+   }
+   // Проверяем закреплённое сообщение сразу и затем каждые 30 секунд.
+   while(isActive){
+    try{
+     for(scenario in loadScenarios()){
+      if(!scenario.optBoolean("enabled",false))continue
+      val targetId=scenario.optLong("targetMessageId",0L)
+      if(targetId<=0L)continue
+      val account=scenario.optString("accountId","primary")
+      val chatId=scenario.optLong("chatId",0L)
+      val pinned=TelegramRuntime.getChatMessage(account,chatId,targetId)?:continue
+      processMessage(pinned)
+     }
+    }catch(e:Exception){recordStatus("Проверка закреплённого сообщения: "+(e.message?:"ошибка"))}
+    delay(30_000L)
    }
   }
   return START_STICKY
@@ -42,6 +59,8 @@ class ClickoraMonitorService:Service(){
    if(!scenario.optBoolean("enabled",false))continue
    val account=scenario.optString("accountId","primary");val chatId=scenario.optLong("chatId",0L)
    if(account!=message.accountId||chatId!=message.chatId)continue
+   val targetMessageId=scenario.optLong("targetMessageId",0L)
+   if(targetMessageId>0L&&message.messageId!=targetMessageId)continue
    if(!matches(message.text,scenario.optString("messageText",""),scenario))continue
    val buttonNeedle=scenario.optString("buttonText","");if(buttonNeedle.isBlank())continue;val exact=scenario.optBoolean("exactButton",true);val sensitive=scenario.optBoolean("caseSensitive",false)
    val maxClicks=scenario.optInt("maxClicks",1000).coerceIn(0,100000);val id=scenario.optString("id",account+":"+chatId+":"+buttonNeedle)
