@@ -2,6 +2,9 @@ package com.clickora.app
 import android.os.Bundle
 import android.os.Build
 import android.app.TimePickerDialog
+import android.app.DatePickerDialog
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -45,6 +48,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.LocalDate
 
 private val Purple=Color(0xFF7950E8)
 private val Neon=Color(0xFFC084FC)
@@ -225,6 +231,9 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun ScenarioPage(p:Palette,bots:List<BotEntry>,selected:Long,message:String,button:String,interval:Int,enabled:Boolean,background:Boolean,found:List<CallbackButtonInfo>,status:String,busy:Boolean,matchMode:String,caseSensitive:Boolean,exactButton:Boolean,clickOnce:Boolean,maxClicks:Int,delayMs:Int,sequence:List<SequenceStep>,finalMessage:String,onSequence:(List<SequenceStep>)->Unit,onFinalMessage:(String)->Unit,onMatchMode:(String)->Unit,onCaseSensitive:(Boolean)->Unit,onExactButton:(Boolean)->Unit,onClickOnce:(Boolean)->Unit,onMaxClicks:(Int)->Unit,onDelayMs:(Int)->Unit,onBot:(Long)->Unit,onMessage:(String)->Unit,onButton:(String)->Unit,onInterval:(Int)->Unit,onEnabled:(Boolean)->Unit,onBackground:(Boolean)->Unit,onSave:()->Unit,onScan:()->Unit,onClick:(CallbackButtonInfo)->Unit){
+  val context=LocalContext.current
+  var zoneId by remember{mutableStateOf(ZoneId.systemDefault().id)}
+  var zoneMenu by remember{mutableStateOf(false)}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
   Text("Настройка сценария",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg)
   Text("Бот",color=p.fg,fontWeight=FontWeight.SemiBold)
@@ -264,8 +273,51 @@ class MainActivity:ComponentActivity(){
   OutlinedButton(onClick=onSave,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp)){Icon(Icons.Rounded.Save,null);Spacer(Modifier.width(7.dp));Text("Сохранить настройки этого бота")}
   Button(onClick=onScan,enabled=bots.isNotEmpty()&&!busy,modifier=Modifier.fillMaxWidth().heightIn(min=50.dp),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(26.dp)){Icon(Icons.Rounded.Search,null);Spacer(Modifier.width(7.dp));Text("Найти сообщения и кнопки")}
   if(status.isNotBlank())Text(status,color=p.glow,fontSize=11.sp)
+  Divider(color=p.panel2)
+  Text("Отложенное нажатие первой кнопки",color=p.fg,fontWeight=FontWeight.Bold)
+  Text("Кнопка уже должна находиться в сообщении бота. Clickora нажмёт её в выбранный момент, без ожидания нового сообщения.",color=Muted,fontSize=11.sp)
+  Box {
+   OutlinedButton(onClick={zoneMenu=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp)) {
+    Icon(Icons.Rounded.Public,null);Spacer(Modifier.width(7.dp));Text("Часовой пояс: $zoneId");Icon(Icons.Rounded.ExpandMore,null)
+   }
+   DropdownMenu(expanded=zoneMenu,onDismissRequest={zoneMenu=false}) {
+    listOf(ZoneId.systemDefault().id,"UTC","Europe/Berlin","Europe/Moscow","Asia/Dubai","Asia/Tokyo","America/New_York","America/Los_Angeles").distinct().forEach { zone ->
+     DropdownMenuItem(text={Text(zone)},onClick={zoneId=zone;zoneMenu=false})
+    }
+   }
+  }
+  Text("Время переводится в UTC timestamp с учётом летнего времени выбранного региона.",color=Muted,fontSize=10.sp)
   Text("Найденные callback-кнопки · ${found.size}",color=p.fg,fontWeight=FontWeight.Bold)
-  found.forEach{b->Surface(color=p.panel,shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(13.dp)){Text(b.buttonText,color=p.fg,fontWeight=FontWeight.Bold);Text(b.messageText.ifBlank{"Сообщение без текста"},color=Muted,fontSize=11.sp,maxLines=2);Button(onClick={onClick(b)},enabled=!busy,colors=ButtonDefaults.buttonColors(containerColor=p.accent),modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.TouchApp,null);Spacer(Modifier.width(7.dp));Text("Нажать callback")}}}}
+  found.forEach{b->Surface(color=p.panel,shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth()){
+   Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+    Text(b.buttonText,color=p.fg,fontWeight=FontWeight.Bold)
+    Text(b.messageText.ifBlank{"Сообщение без текста"},color=Muted,fontSize=11.sp,maxLines=2)
+    Button(onClick={onClick(b)},enabled=!busy,colors=ButtonDefaults.buttonColors(containerColor=p.accent),modifier=Modifier.fillMaxWidth()){
+     Icon(Icons.Rounded.TouchApp,null);Spacer(Modifier.width(7.dp));Text("Нажать сейчас")
+    }
+    OutlinedButton(onClick={
+     val alarm=context.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager
+     if(android.os.Build.VERSION.SDK_INT>=31&&!alarm.canScheduleExactAlarms()){
+      status="Разреши точные будильники для Clickora, затем снова нажми «Запланировать»"
+      try{context.startActivity(android.content.Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+context.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}catch(_:Exception){}
+     } else {
+      val zone=ZoneId.of(zoneId)
+      val now=ZonedDateTime.now(zone)
+      DatePickerDialog(context,{_,year,month,day->
+       TimePickerDialog(context,{_,hour,minute->
+        try{
+         val at=LocalDate.of(year,month+1,day).atTime(hour,minute).atZone(zone).toInstant().toEpochMilli()
+         val id=TelegramActionScheduler.scheduleCallback(context,b.accountId,b.chatId,b.messageId,b.buttonText,at)
+         status="Запланировано: "+java.time.Instant.ofEpochMilli(at).atZone(zone)+" ($zoneId), ID "+id
+        }catch(e:Exception){status=e.message?:"Не удалось запланировать"}
+       },now.hour,now.minute,false).show()
+      },now.year,now.monthValue-1,now.dayOfMonth).apply{datePicker.minDate=System.currentTimeMillis()}.show()
+     }
+    },modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp)){
+     Icon(Icons.Rounded.Schedule,null);Spacer(Modifier.width(7.dp));Text("Запланировать по времени")
+    }
+   }
+  }}
   Text("Мониторинг реагирует на новые события TDLib. Запуск и остановка службы — на главном экране.",color=Muted,fontSize=10.sp)
  }
 }
