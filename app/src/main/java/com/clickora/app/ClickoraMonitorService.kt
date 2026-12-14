@@ -61,11 +61,48 @@ class ClickoraMonitorService:Service(){
    val delayMs=scenario.optLong("delayMs",0L).coerceIn(0L,30000L);if(delayMs>0)delay(delayMs)
    try{
     val result=TelegramRuntime.clickCallback(candidates.first())
+    var lastMessageId=m.id
+    recordStatus("Шаг 1/"+(1+(scenario.optJSONArray("sequence")?.length()?:0))+": "+candidates.first().buttonText+" · "+result)
+    val steps=scenario.optJSONArray("sequence")
+    if(steps!=null){
+     for(stepIndex in 0 until steps.length()){
+      val step=steps.optJSONObject(stepIndex)?:continue
+      val nextButton=step.optString("buttonText","").trim()
+      if(nextButton.isBlank())continue
+      val pause=step.optLong("delayMs",500L).coerceIn(0L,30000L);if(pause>0)delay(pause)
+      val timeout=step.optLong("timeoutMs",30000L).coerceIn(1000L,120000L)
+      val next=waitForSequenceButton(account,chatId,lastMessageId,nextButton,step.optString("messageMode","either"),timeout)
+      if(next==null){if(scenario.optBoolean("clickOnce",true))clicked.remove(key);recordStatus("Цепочка остановлена: шаг "+(stepIndex+2)+" — кнопка «"+nextButton+"» не появилась за "+timeout+" мс");updateNotification("Ожидание кнопки: "+nextButton);return}
+      val stepResult=TelegramRuntime.clickCallback(next)
+      lastMessageId=next.messageId
+      recordStatus("Шаг "+(stepIndex+2)+"/"+(steps.length()+1)+": "+next.buttonText+" · "+stepResult)
+     }
+    }
+    val finalMessage=scenario.optString("finalMessage","").trim()
+    if(finalMessage.isNotBlank()){TelegramRuntime.sendText(chatId,finalMessage,account);recordStatus("Цепочка завершена, сообщение отправлено")}
     val newCount=clickCount+1;val total=stats.getInt("total_clicks",0)+1
-    stats.edit().putInt("clicks_"+id,newCount).putInt("total_clicks",total).putString("last_status","Успешно: "+candidates.first().buttonText+" · "+result).apply()
-    lastClickAt[id]=System.currentTimeMillis();recordStatus("Callback «"+candidates.first().buttonText+"»: "+result);updateNotification("Нажато: "+candidates.first().buttonText)
+    stats.edit().putInt("clicks_"+id,newCount).putInt("total_clicks",total).putString("last_status","Цепочка успешно завершена · "+candidates.first().buttonText).apply()
+    lastClickAt[id]=System.currentTimeMillis();recordStatus("Цепочка успешно завершена");updateNotification("Цепочка завершена")
    }catch(e:Exception){if(scenario.optBoolean("clickOnce",true))clicked.remove(key);recordStatus("Ошибка callback: "+(e.message?:"неизвестно"));updateNotification("Ошибка callback: "+(e.message?.take(90)?:"неизвестно"))}
   }
+ }
+ private suspend fun waitForSequenceButton(account:String,chatId:Long,previousMessageId:Long,needle:String,mode:String,timeoutMs:Long):CallbackButtonInfo?{
+  val deadline=System.currentTimeMillis()+timeoutMs
+  while(System.currentTimeMillis()<deadline){
+   if(mode=="same"||mode=="either"){
+    val same=TelegramRuntime.getMessage(account,chatId,previousMessageId)
+    if(same!=null){val match=TelegramRuntime.callbackButtons(account,same).firstOrNull{it.buttonText.contains(needle,true)};if(match!=null)return match}
+   }
+   if(mode=="new"||mode=="either"){
+    val messages=TelegramRuntime.recentMessages(account,chatId,30)
+    for(message in messages.filter{it.id!=previousMessageId&&it.id>previousMessageId}.sortedBy{it.id}){
+     val match=TelegramRuntime.callbackButtons(account,message).firstOrNull{it.buttonText.contains(needle,true)}
+     if(match!=null)return match
+    }
+   }
+   delay(500)
+  }
+  return null
  }
  private fun recordStatus(value:String){getSharedPreferences("clickora_monitor_stats",Context.MODE_PRIVATE).edit().putString("last_status",value).apply()}
  private fun loadScenarios():List<JSONObject>{
