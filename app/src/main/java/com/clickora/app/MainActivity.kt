@@ -184,7 +184,7 @@ class MainActivity:ComponentActivity(){
       }
      }
      NavigationBar(containerColor=Color(0xF2181A30),contentColor=p.fg,modifier=Modifier.height(68.dp)){
-      listOf(Triple("Обзор",Icons.Rounded.Home,"Главная"),Triple("Боты",Icons.Rounded.SmartToy,"Боты"),Triple("Авто",Icons.Rounded.Bolt,"Сценарии"),Triple("Чаты",Icons.Rounded.ChatBubbleOutline,"Чат"),Triple("Кальк.",Icons.Rounded.Calculate,"Калькулятор")).forEach{(label,icon,target)->
+      listOf(Triple("Главная",Icons.Rounded.Home,"Главная"),Triple("Журнал",Icons.Rounded.ReceiptLong,"Журнал"),Triple("Настройки",Icons.Rounded.Settings,"Настройки")).forEach{(label,icon,target)->
        NavigationBarItem(selected=page==target,onClick={page=target},icon={Icon(icon,null)},label={Text(label,fontSize=8.sp,maxLines=1)},colors=NavigationBarItemDefaults.colors(selectedIconColor=p.glow,selectedTextColor=p.glow,indicatorColor=p.accent.copy(alpha=.24f),unselectedIconColor=Muted,unselectedTextColor=Muted))
       }
      }
