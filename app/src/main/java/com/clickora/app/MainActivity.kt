@@ -234,6 +234,7 @@ class MainActivity:ComponentActivity(){
   val context=LocalContext.current
   var zoneId by remember{mutableStateOf(ZoneId.systemDefault().id)}
   var zoneMenu by remember{mutableStateOf(false)}
+  var scheduleStatus by remember{mutableStateOf("")}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
   Text("Настройка сценария",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg)
   Text("Бот",color=p.fg,fontWeight=FontWeight.SemiBold)
@@ -298,7 +299,7 @@ class MainActivity:ComponentActivity(){
     OutlinedButton(onClick={
      val alarm=context.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager
      if(android.os.Build.VERSION.SDK_INT>=31&&!alarm.canScheduleExactAlarms()){
-      status="Разреши точные будильники для Clickora, затем снова нажми «Запланировать»"
+      scheduleStatus="Разреши точные будильники для Clickora, затем снова нажми «Запланировать»"
       try{context.startActivity(android.content.Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+context.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}catch(_:Exception){}
      } else {
       val zone=ZoneId.of(zoneId)
@@ -308,8 +309,8 @@ class MainActivity:ComponentActivity(){
         try{
          val at=LocalDate.of(year,month+1,day).atTime(hour,minute).atZone(zone).toInstant().toEpochMilli()
          val id=TelegramActionScheduler.scheduleCallback(context,b.accountId,b.chatId,b.messageId,b.buttonText,at)
-         status="Запланировано: "+java.time.Instant.ofEpochMilli(at).atZone(zone)+" ($zoneId), ID "+id
-        }catch(e:Exception){status=e.message?:"Не удалось запланировать"}
+         scheduleStatus="Запланировано: "+java.time.Instant.ofEpochMilli(at).atZone(zone)+" ($zoneId), ID "+id
+        }catch(e:Exception){scheduleStatus=e.message?:"Не удалось запланировать"}
        },now.hour,now.minute,false).show()
       },now.year,now.monthValue-1,now.dayOfMonth).apply{datePicker.minDate=System.currentTimeMillis()}.show()
      }
@@ -318,6 +319,7 @@ class MainActivity:ComponentActivity(){
     }
    }
   }}
+  if(scheduleStatus.isNotBlank())Text(scheduleStatus,color=p.glow,fontSize=11.sp)
   Text("Мониторинг реагирует на новые события TDLib. Запуск и остановка службы — на главном экране.",color=Muted,fontSize=10.sp)
  }
 }
