@@ -61,7 +61,8 @@ class ClickoraMonitorService:Service(){
    if(account!=message.accountId||chatId!=message.chatId)continue
    val targetMessageId=scenario.optLong("targetMessageId",0L)
    if(targetMessageId>0L&&message.messageId!=targetMessageId)continue
-   if(!matches(message.text,scenario.optString("messageText",""),scenario))continue
+   val messageNeedle=scenario.optString("messageText","").trim()
+   if(messageNeedle.isNotBlank()&&!matches(message.text,messageNeedle,scenario))continue
    val buttonNeedle=scenario.optString("buttonText","");if(buttonNeedle.isBlank())continue;val exact=scenario.optBoolean("exactButton",true);val sensitive=scenario.optBoolean("caseSensitive",false)
    val maxClicks=scenario.optInt("maxClicks",1000).coerceIn(0,100000);val id=scenario.optString("id",account+":"+chatId+":"+buttonNeedle)
    val stats=getSharedPreferences("clickora_monitor_stats",Context.MODE_PRIVATE);val clickCount=stats.getInt("clicks_"+id,0)
