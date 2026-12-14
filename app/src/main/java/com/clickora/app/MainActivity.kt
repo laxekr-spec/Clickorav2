@@ -142,7 +142,7 @@ class MainActivity:ComponentActivity(){
      } catch(_:Exception){}
     }
    }
-   MaterialTheme(colorScheme=scheme,typography=Typography(defaultFontFamily=FontFamily.SansSerif)){Surface(Modifier.fillMaxSize(),color=p.bg){
+   MaterialTheme(colorScheme=scheme,typography=Typography()){Surface(Modifier.fillMaxSize(),color=p.bg){
     Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(p.bg,Color(0xFF17152F),Color(0xFF10182B))))){
      Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(p.panel.copy(alpha=.96f),p.bg.copy(alpha=.94f),p.panel2.copy(alpha=.96f)))).padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
       Box(Modifier.size(42.dp).background(Brush.linearGradient(listOf(p.accent,p.glow)),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.NearMe,null,tint=Color.White,modifier=Modifier.size(26.dp))}
