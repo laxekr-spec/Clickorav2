@@ -72,7 +72,7 @@ class ClickoraMonitorService:Service(){
       val pause=step.optLong("delayMs",500L).coerceIn(0L,30000L);if(pause>0)delay(pause)
       val timeout=step.optLong("timeoutMs",30000L).coerceIn(1000L,120000L)
       val next=waitForSequenceButton(account,chatId,lastMessageId,nextButton,step.optString("messageMode","either"),timeout)
-      if(next==null){recordStatus("Цепочка остановлена: шаг "+(stepIndex+2)+" — кнопка «"+nextButton+"» не появилась за "+timeout+" мс");updateNotification("Ожидание кнопки: "+nextButton);return}
+      if(next==null){if(scenario.optBoolean("clickOnce",true))clicked.remove(key);recordStatus("Цепочка остановлена: шаг "+(stepIndex+2)+" — кнопка «"+nextButton+"» не появилась за "+timeout+" мс");updateNotification("Ожидание кнопки: "+nextButton);return}
       val stepResult=TelegramRuntime.clickCallback(next)
       lastMessageId=next.messageId
       recordStatus("Шаг "+(stepIndex+2)+"/"+(steps.length()+1)+": "+next.buttonText+" · "+stepResult)
