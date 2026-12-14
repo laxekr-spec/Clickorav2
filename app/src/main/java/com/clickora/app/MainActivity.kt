@@ -58,6 +58,7 @@ private val Muted=Color(0xFFA0A3B8)
 private data class Palette(val bg:Color,val panel:Color,val panel2:Color,val accent:Color,val glow:Color,val fg:Color)
 private fun palette(key:String):Palette {
  return when(key) {
+  "winter" -> Palette(Color(0xFF071426),Color(0xCC142A43),Color(0xDD203B59),Color(0xFF6D8FFF),Color(0xFFBDEBFF),Color(0xFFF2F8FF))
   "blue" -> Palette(Color(0xFF071624),Color(0xFF102536),Color(0xFF18364A),Color(0xFF258BFF),Color(0xFF66D8FF),Color.White)
   "purple" -> Palette(Color(0xFF101028),Color(0xFF181830),Color(0xFF202438),Color(0xFF7950E8),Color(0xFFC084FC),Color(0xFFF4F4FA))
   "green" -> Palette(Color(0xFF06150F),Color(0xFF10251B),Color(0xFF183629),Color(0xFF16B86A),Color(0xFF62E6A3),Color.White)
@@ -76,7 +77,7 @@ private fun palette(key:String):Palette {
   else -> Palette(Color(0xFF080615),Color(0xFF151126),Color(0xFF211638),Purple,Neon,Color.White)
  }
 }
-private val themes=listOf("purple" to "Фиолетовая","blue" to "Синяя","green" to "Зелёная","red" to "Красная","gold" to "Золотая","gray" to "Серая")
+private val themes=listOf("winter" to "Зимняя","purple" to "Фиолетовая","blue" to "Синяя","green" to "Зелёная","red" to "Красная","gold" to "Золотая","gray" to "Серая")
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
   val migrations=getSharedPreferences("clickora_migrations",MODE_PRIVATE)
@@ -159,17 +160,17 @@ class MainActivity:ComponentActivity(){
     }
    }
    MaterialTheme(colorScheme=scheme,typography=Typography()){Surface(Modifier.fillMaxSize(),color=p.bg){
-    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(p.bg,Color(0xFF17152F),Color(0xFF10182B))))){
+    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(p.bg,Color(0xFF14263D),Color(0xFF17243A),Color(0xFF102B31))))){
      Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(p.panel.copy(alpha=.96f),p.bg.copy(alpha=.94f),p.panel2.copy(alpha=.96f)))).padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
       Box(Modifier.size(42.dp).background(Brush.linearGradient(listOf(p.accent,p.glow)),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.NearMe,null,tint=Color.White,modifier=Modifier.size(26.dp))}
-      Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text("Clickora",fontSize=21.sp,fontWeight=FontWeight.Bold,color=p.fg,letterSpacing=(-.35).sp);Text("TELEGRAM AUTOMATION",fontSize=9.sp,letterSpacing=1.5.sp,color=p.glow.copy(alpha=.9f))}
+      Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text("Clickora",fontSize=21.sp,fontWeight=FontWeight.Bold,color=p.fg,letterSpacing=(-.35).sp);Row(verticalAlignment=Alignment.CenterVertically){Text("TELEGRAM AUTOMATION",fontSize=9.sp,letterSpacing=1.1.sp,color=p.glow.copy(alpha=.9f));Spacer(Modifier.width(5.dp));Icon(Icons.Rounded.AcUnit,null,tint=Color(0xFFBDEBFF),modifier=Modifier.size(12.dp))}}
       Box(Modifier.size(8.dp).background(if(tg.authorized)Color(0xFF42E69A) else Color(0xFF6D6879),CircleShape));Spacer(Modifier.width(6.dp));Text(if(tg.authorized)"Онлайн" else "Оффлайн",fontSize=11.sp,color=Muted)
       IconButton(onClick={page="Аккаунты"}){Icon(Icons.Rounded.AccountCircle,null,tint=p.glow)}
       IconButton(onClick={page="Настройки"}){Icon(Icons.Rounded.Settings,null,tint=p.glow)}
      }
      Box(Modifier.weight(1f)){
       when(page){
-       "Главная"->HomePage(p,tg.status,tg.authorized,accountBots.firstOrNull{it.chatId==selected},accountBots.size,found.size,enabled,{if(!enabled){if(!scenarioEnabled){status="Сначала активируй сценарий в его настройках"}else if(!backgroundWork){status="Включи «Работа в фоне» в настройке сценария"}else if(selected==0L||messageNeedle.isBlank()||buttonNeedle.isBlank()){status="Выбери бота и задай текст сообщения и callback-кнопки"}else{val scenarioId=activeTriggerId.ifBlank{activeAccountId+":"+selected+":"+System.currentTimeMillis()};activeTriggerId=scenarioId;val scenario=JSONObject().put("id",scenarioId).put("enabled",scenarioEnabled).put("accountId",activeAccountId).put("chatId",selected).put("targetMessageId",targetMessageId).put("messageText",messageNeedle).put("buttonText",buttonNeedle).put("triggerMode",triggerMode).put("matchMode",matchMode).put("caseSensitive",caseSensitive).put("exactButton",exactButton).put("clickOnce",clickOnce).put("maxClicks",maxClicks).put("delayMs",delayMs).put("cooldownMs",interval*1000L);val monitorPrefs=getSharedPreferences("clickora_monitor",MODE_PRIVATE);val oldScenarios=try{JSONArray(monitorPrefs.getString("scenarios","[]")?:"[]")}catch(_:Exception){JSONArray()};val merged=JSONArray();for(i in 0 until oldScenarios.length()){val oldScenario=oldScenarios.getJSONObject(i);if(oldScenario.optString("id")!=scenarioId)merged.put(oldScenario)};merged.put(scenario);monitorPrefs.edit().putString("scenarios",merged.toString()).apply();try{ClickoraMonitorService.start(this@MainActivity);enabled=true;log("Фоновый мониторинг запущен")}catch(e:Exception){status=e.message?:"Не удалось запустить сервис"}}}else{ClickoraMonitorService.stop(this@MainActivity);enabled=false;log("Мониторинг остановлен")}},{page="Боты"},{page="Чат"},{page="Сценарии"},{page="Журнал"})
+       "Главная"->HomePage(p,tg.status,tg.authorized,accountBots.firstOrNull{it.chatId==selected},accountBots.size,found.size,enabled,{if(!enabled){if(!scenarioEnabled){status="Сначала активируй сценарий в его настройках"}else if(!backgroundWork){status="Включи «Работа в фоне» в настройке сценария"}else if(selected==0L||(triggerMode!="new_only"&&messageNeedle.isBlank())||buttonNeedle.isBlank()){status="Выбери бота и задай текст сообщения и callback-кнопки"}else{val scenarioId=activeTriggerId.ifBlank{activeAccountId+":"+selected+":"+System.currentTimeMillis()};activeTriggerId=scenarioId;val scenario=JSONObject().put("id",scenarioId).put("enabled",scenarioEnabled).put("accountId",activeAccountId).put("chatId",selected).put("targetMessageId",targetMessageId).put("messageText",messageNeedle).put("buttonText",buttonNeedle).put("triggerMode",triggerMode).put("matchMode",matchMode).put("caseSensitive",caseSensitive).put("exactButton",exactButton).put("clickOnce",clickOnce).put("maxClicks",maxClicks).put("delayMs",delayMs).put("cooldownMs",interval*1000L);val monitorPrefs=getSharedPreferences("clickora_monitor",MODE_PRIVATE);val oldScenarios=try{JSONArray(monitorPrefs.getString("scenarios","[]")?:"[]")}catch(_:Exception){JSONArray()};val merged=JSONArray();for(i in 0 until oldScenarios.length()){val oldScenario=oldScenarios.getJSONObject(i);if(oldScenario.optString("id")!=scenarioId)merged.put(oldScenario)};merged.put(scenario);monitorPrefs.edit().putString("scenarios",merged.toString()).apply();try{ClickoraMonitorService.start(this@MainActivity);enabled=true;log("Фоновый мониторинг запущен")}catch(e:Exception){status=e.message?:"Не удалось запустить сервис"}}}else{ClickoraMonitorService.stop(this@MainActivity);enabled=false;log("Мониторинг остановлен")}},{page="Боты"},{page="Чат"},{page="Сценарии"},{page="Журнал"})
        "Боты"->BotsPage(p,accountBots,selected,botInput,{botInput=it},botSearch,{botSearch=it},{selected=it;page="Сценарии"},{
         if(!tg.authorized)status="Сначала подключи Telegram в настройках" else {busy=true;status="Ищем бота…";scope.launch{try{val b=TelegramRuntime.addBot(botInput);val owned=b.copy(accountId=activeAccountId);if(bots.none{it.chatId==owned.chatId&&it.accountId==activeAccountId})bots=bots+owned;selected=owned.chatId;botInput="";status="Бот @${b.username} добавлен";log(status)}catch(e:Exception){status=e.message?:"Не удалось добавить бота";log(status)};busy=false}}
        },{id->bots=bots.filterNot{it.chatId==id&&it.accountId==activeAccountId};log("Бот удалён")},busy)
@@ -336,7 +337,17 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun ToggleRow(p:Palette,label:String,value:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,color=p.fg,fontSize=13.sp,modifier=Modifier.weight(1f));Switch(checked=value,onCheckedChange=onChange,colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=p.accent))}}
-@Composable private fun LogPage(p:Palette,logs:List<String>){Column(Modifier.fillMaxSize().padding(16.dp)){Text("Журнал действий",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg);Spacer(Modifier.height(12.dp));LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(logs){Surface(color=p.panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Color.White.copy(alpha=.06f),RoundedCornerShape(14.dp))){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.History,null,tint=p.glow);Spacer(Modifier.width(10.dp));Text(it,color=p.fg,fontSize=12.sp)}}}}}}
+@Composable private fun LogPage(p:Palette,logs:List<String>){
+ val context=LocalContext.current
+ val important=remember{try{val a=JSONArray(context.getSharedPreferences("clickora_monitor_stats",android.content.Context.MODE_PRIVATE).getString("important_events","[]")?:"[]");(0 until a.length()).map{a.getJSONObject(it).optString("text")}.reversed()}catch(_:Exception){emptyList()}}
+ val entries=(important+logs).distinct()
+ Column(Modifier.fillMaxSize().padding(16.dp)){
+  Text("Журнал действий",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg)
+  Text("Результаты нажатий и ошибки",fontSize=11.sp,color=Muted)
+  Spacer(Modifier.height(12.dp))
+  LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(entries){entry->Surface(color=Color.White.copy(alpha=.055f),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Color.White.copy(alpha=.12f),RoundedCornerShape(14.dp))){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Icon(if(entry.startsWith("✓"))Icons.Rounded.CheckCircle else if(entry.startsWith("✕"))Icons.Rounded.ErrorOutline else Icons.Rounded.History,null,tint=if(entry.startsWith("✓"))Color(0xFF58D9A0) else if(entry.startsWith("✕"))Color(0xFFFF718D) else p.glow);Spacer(Modifier.width(10.dp));Text(entry,color=p.fg,fontSize=12.sp)}}}}
+ }
+}
 @Composable private fun SettingsPage(p:Palette,theme:String,onThemes:()->Unit,apiId:String,credentialsSaved:Boolean,tg:TelegramUiState,onAccounts:()->Unit,onLog:()->Unit,onSaveApi:(String,String)->Unit,onDeleteApi:()->Unit){
  var id by remember(apiId){mutableStateOf(apiId)}
  var hash by remember{mutableStateOf("")}
