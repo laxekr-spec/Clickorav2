@@ -76,7 +76,7 @@ private fun palette(key:String):Palette {
   else -> Palette(Color(0xFF080615),Color(0xFF151126),Color(0xFF211638),Purple,Neon,Color.White)
  }
 }
-private val themes=listOf("purple" to "Obsidian Aurora","anime" to "Аниме / Неон","sakura" to "Сакура","blue" to "Синяя","ocean" to "Океан","green" to "Зелёная","aurora" to "Северное сияние","red" to "Красная","sunset" to "Закат","gold" to "Золотая","cyber" to "Киберпанк","midnight" to "Полночь","lavender" to "Лаванда","gray" to "Серая")
+private val themes=listOf("purple" to "Фиолетовая","blue" to "Синяя","green" to "Зелёная","red" to "Красная","gold" to "Золотая","gray" to "Серая")
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
   val migrations=getSharedPreferences("clickora_migrations",MODE_PRIVATE)
@@ -310,19 +310,69 @@ class MainActivity:ComponentActivity(){
 }
 @Composable private fun ToggleRow(p:Palette,label:String,value:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,color=p.fg,fontSize=13.sp,modifier=Modifier.weight(1f));Switch(checked=value,onCheckedChange=onChange,colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=p.accent))}}
 @Composable private fun LogPage(p:Palette,logs:List<String>){Column(Modifier.fillMaxSize().padding(16.dp)){Text("Журнал действий",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg);Spacer(Modifier.height(12.dp));LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(logs){Surface(color=p.panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Color.White.copy(alpha=.06f),RoundedCornerShape(14.dp))){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.History,null,tint=p.glow);Spacer(Modifier.width(10.dp));Text(it,color=p.fg,fontSize=12.sp)}}}}}}
-@Composable private fun SettingsPage(p:Palette,theme:String,onTheme:(String)->Unit,apiId:String,credentialsSaved:Boolean,tg:TelegramUiState,onAccounts:()->Unit,onSaveApi:(String,String)->Unit,onDeleteApi:()->Unit){
- var id by remember(apiId){mutableStateOf(apiId)};var hash by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var code by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
-  Text("Настройки",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg);Text("Внешний вид",color=p.fg,fontWeight=FontWeight.SemiBold)
-  themes.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){pair.forEach{(key,label)->Surface(onClick={onTheme(key)},color=if(theme==key)p.accent.copy(alpha=.22f) else p.panel,shape=RoundedCornerShape(15.dp),modifier=Modifier.weight(1f).border(if(theme==key)1.dp else 0.dp,p.glow.copy(alpha=.65f),RoundedCornerShape(15.dp))){Column(Modifier.padding(12.dp)){Box(Modifier.fillMaxWidth().height(48.dp).background(Brush.linearGradient(listOf(palette(key).glow.copy(alpha=.85f),palette(key).accent,palette(key).bg)),RoundedCornerShape(10.dp)).border(1.dp,palette(key).accent,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Text(if(key=="anime"||key=="sakura")"🦊  ✦  ♡" else "✦  ✧  ✦",color=Color.White,fontSize=17.sp)};Spacer(Modifier.height(6.dp));Text(label,color=p.fg,fontSize=12.sp,fontWeight=FontWeight.SemiBold)}}};if(pair.size==1)Spacer(Modifier.weight(1f))}}
-  Surface(onClick=onAccounts,color=p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.ManageAccounts,null,tint=p.glow);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Аккаунты Telegram",color=p.fg,fontWeight=FontWeight.SemiBold);Text("Добавление, переключение и профили",color=Muted,fontSize=11.sp)};Icon(Icons.Rounded.ChevronRight,null,tint=Muted)}}
-  Text("Подключение Telegram",color=p.fg,fontWeight=FontWeight.SemiBold)
-  OutlinedTextField(id,{id=it.filter(Char::isDigit)},modifier=Modifier.fillMaxWidth(),label={Text("API ID")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,shape=RoundedCornerShape(14.dp))
-  OutlinedTextField(hash,{hash=it.trim()},modifier=Modifier.fillMaxWidth(),label={Text(if(credentialsSaved)"API Hash · пусто = оставить сохранённый" else "API Hash")},visualTransformation=PasswordVisualTransformation(),singleLine=true,shape=RoundedCornerShape(14.dp))
-  Button(onClick={onSaveApi(id,hash);hash=""},enabled=id.isNotBlank()&&(hash.isNotBlank()||credentialsSaved),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(14.dp)){Text("Сохранить и подключить Telegram")}
-  if(credentialsSaved)TextButton(onClick=onDeleteApi){Text("Удалить сохранённые API-данные",color=Muted)}
-  HorizontalDivider(color=Muted.copy(alpha=.25f));Text("Безопасность и хранение",color=p.fg,fontWeight=FontWeight.SemiBold)
+@Composable private fun SettingsPage(p:Palette,theme:String,onThemes:()->Unit,apiId:String,credentialsSaved:Boolean,tg:TelegramUiState,onAccounts:()->Unit,onLog:()->Unit,onSaveApi:(String,String)->Unit,onDeleteApi:()->Unit){
+ var id by remember(apiId){mutableStateOf(apiId)}
+ var hash by remember{mutableStateOf("")}
+ var notifications by remember{mutableStateOf(true)}
+ val themeName=themes.firstOrNull{it.first==theme}?.second?:"Фиолетовая"
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  Text("Настройки",fontSize=23.sp,fontWeight=FontWeight.Bold,color=p.fg)
+  Text("Общие настройки",color=p.fg,fontWeight=FontWeight.SemiBold)
+  Column(Modifier.fillMaxWidth().background(p.panel,RoundedCornerShape(16.dp)).border(1.dp,Color.White.copy(alpha=.06f),RoundedCornerShape(16.dp))){
+   SettingsRow(p,"Тема приложения",themeName,Icons.Rounded.Palette,onThemes)
+   HorizontalDivider(color=Color.White.copy(alpha=.06f))
+   SettingsRow(p,"Язык","Русский",Icons.Rounded.Language,{})
+   HorizontalDivider(color=Color.White.copy(alpha=.06f))
+   Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.Notifications,null,tint=p.glow);Spacer(Modifier.width(12.dp));Text("Уведомления",color=p.fg,modifier=Modifier.weight(1f));Switch(checked=notifications,onCheckedChange={notifications=it},colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=p.accent))}
+  }
+  Text("Telegram API",color=p.fg,fontWeight=FontWeight.SemiBold)
+  Column(Modifier.fillMaxWidth().background(p.panel,RoundedCornerShape(16.dp)).border(1.dp,Color.White.copy(alpha=.06f),RoundedCornerShape(16.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   OutlinedTextField(id,{id=it.filter(Char::isDigit)},modifier=Modifier.fillMaxWidth(),label={Text("API ID")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,shape=RoundedCornerShape(12.dp))
+   OutlinedTextField(hash,{hash=it.trim()},modifier=Modifier.fillMaxWidth(),label={Text(if(credentialsSaved)"API Hash · пусто = оставить сохранённый" else "API Hash")},visualTransformation=PasswordVisualTransformation(),singleLine=true,shape=RoundedCornerShape(12.dp))
+   Button(onClick={onSaveApi(id,hash);hash=""},enabled=id.isNotBlank()&&(hash.isNotBlank()||credentialsSaved),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(12.dp)){Text("Сохранить и подключить")}
+   Row(verticalAlignment=Alignment.CenterVertically){Icon(if(credentialsSaved)Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,null,tint=if(credentialsSaved)Color(0xFF42D392) else Muted);Spacer(Modifier.width(7.dp));Text(if(credentialsSaved)"Подключено · ${tg.status}" else "Не подключено",color=if(credentialsSaved)Color(0xFF42D392) else Muted,fontSize=11.sp)}
+   if(credentialsSaved)TextButton(onClick=onDeleteApi){Text("Удалить API-данные",color=Muted)}
+  }
+  Text("Дополнительно",color=p.fg,fontWeight=FontWeight.SemiBold)
+  Column(Modifier.fillMaxWidth().background(p.panel,RoundedCornerShape(16.dp)).border(1.dp,Color.White.copy(alpha=.06f),RoundedCornerShape(16.dp))){
+   SettingsRow(p,"Аккаунты Telegram","Профиль и переключение аккаунтов",Icons.Rounded.ManageAccounts,onAccounts)
+   HorizontalDivider(color=Color.White.copy(alpha=.06f))
+   SettingsRow(p,"Журнал действий","История нажатий и ошибок",Icons.Rounded.ReceiptLong,onLog)
+  }
   Text("API Hash хранится в Android Keystore. Локальная TDLib-сессия находится в приватном каталоге приложения.",color=Muted,fontSize=10.sp)
+ }
+}
+@Composable private fun SettingsRow(p:Palette,title:String,subtitle:String,icon:androidx.compose.ui.graphics.vector.ImageVector,onClick:()->Unit){
+ Surface(onClick=onClick,color=Color.Transparent,modifier=Modifier.fillMaxWidth()){
+  Row(Modifier.padding(horizontal=14.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
+   Icon(icon,null,tint=p.glow);Spacer(Modifier.width(12.dp))
+   Column(Modifier.weight(1f)){Text(title,color=p.fg,fontSize=13.sp,fontWeight=FontWeight.Medium);Text(subtitle,color=Muted,fontSize=10.sp)}
+   Icon(Icons.Rounded.ChevronRight,null,tint=Muted)
+  }
+ }
+}
+@Composable private fun ThemePage(p:Palette,selected:String,onApply:(String)->Unit){
+ var choice by remember(selected){mutableStateOf(selected)}
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  Text("Выбор темы",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg)
+  themes.chunked(2).forEach{pair->
+   Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+    pair.forEach{(key,label)->
+     val pal=palette(key)
+     Surface(onClick={choice=key},color=p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.weight(1f).border(if(choice==key)2.dp else 1.dp,if(choice==key)p.glow else Color.White.copy(alpha=.08f),RoundedCornerShape(16.dp))){
+      Column(Modifier.padding(8.dp)){
+       Box(Modifier.fillMaxWidth().height(104.dp).background(Brush.linearGradient(listOf(pal.glow,pal.accent,pal.bg)),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){
+        Column(horizontalAlignment=Alignment.CenterHorizontally){Text("✦",color=Color.White,fontSize=24.sp);Text("Clickora",color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp)}
+        if(choice==key)Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(20.dp).background(Color(0xFFB88CFF),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.Check,null,tint=Color.White,modifier=Modifier.size(13.dp))}
+       }
+       Spacer(Modifier.height(7.dp));Text(label,color=p.fg,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+      }
+     }
+    }
+    if(pair.size==1)Spacer(Modifier.weight(1f))
+   }
+  }
+  Button(onClick={onApply(choice)},modifier=Modifier.fillMaxWidth().height(50.dp),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(25.dp)){Text("Применить")}
  }
 }
 @OptIn(ExperimentalFoundationApi::class) @Composable private fun ChatPage(p:Palette,bots:List<BotEntry>,selected:Long,bot:BotEntry?,messages:List<ChatMessage>,draft:String,onSelectBot:(Long)->Unit,onDraft:(String)->Unit,onSend:()->Unit,onCallback:(ChatMessage,String)->Unit,onTemplate:(ChatMessage,String)->Unit){
