@@ -320,21 +320,34 @@ class MainActivity:ComponentActivity(){
 }
 
 
+private class CalcParser(private val s:String){
+ var i=0
+ fun ws(){while(i<s.length&&s[i].isWhitespace())i++}
+ fun eat(c:Char):Boolean{ws();if(i<s.length&&s[i]==c){i++;return true};return false}
+ fun parse():Double{val v=expr();ws();require(i==s.length){"Лишние символы"};require(v.isFinite()){"Число слишком большое"};return v}
+ fun expr():Double{var v=term();while(true){v=when{eat('+')->v+term();eat('-')->v-term();else->return v}}}
+ fun term():Double{var v=power();while(true){v=when{eat('*')->v*power();eat('/')->{val d=power();require(d!=0.0){"Деление на ноль"};v/d};eat('%')->{val d=power();require(d!=0.0){"Деление на ноль"};v%d};else->return v}}}
+ fun power():Double{val v=unary();return if(eat('^'))kotlin.math.pow(v,power()) else v}
+ fun unary():Double{if(eat('+'))return unary();if(eat('-'))return -unary();return atom()}
+ fun atom():Double{if(eat('(')){val v=expr();require(eat(')')){"Закрой скобку"};return v};ws();val st=i;while(i<s.length&&(s[i].isDigit()||s[i]=='.'||s[i]==','))i++;if(st==i){val name=s.drop(i).takeWhile{it.isLetter()}.lowercase();i+=name.length;return when(name){"pi","π"->Math.PI;"e"->Math.E;else->error("Неизвестная функция: $name")}};return s.substring(st,i).replace(',','.').toDoubleOrNull()?:error("Некорректное число")}
+}
 @Composable private fun CalculatorPage(p:Palette){
- var first by remember{mutableStateOf("")};var second by remember{mutableStateOf("")};var result by remember{mutableStateOf("—")};var operation by remember{mutableStateOf("+")}
- fun calculate(){val a=first.replace(',','.').toDoubleOrNull();val b=second.replace(',','.').toDoubleOrNull();result=if(a==null||b==null)"Проверь числа" else when(operation){"+"->(a+b).toString(); "−"->(a-b).toString(); "×"->(a*b).toString(); "÷"->if(b==0.0)"На ноль делить нельзя" else (a/b).toString();else->"—"}}
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-  Text("Калькулятор",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
-  OutlinedTextField(first,{first=it},modifier=Modifier.fillMaxWidth(),label={Text("Первое число")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),shape=RoundedCornerShape(14.dp))
-  Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
-   listOf("+","−","×","÷").forEach{op->FilterChip(selected=operation==op,onClick={operation=op},label={Text(op,fontSize=20.sp)},modifier=Modifier.weight(1f))}
+ var expression by remember{mutableStateOf("")};var result by remember{mutableStateOf("0")};var error by remember{mutableStateOf("")};var history by remember{mutableStateOf(listOf<String>())}
+ fun calculate(){try{val value=CalcParser(expression.replace('×','*').replace('÷','/').replace('−','-')).parse();result=if(value%1.0==0.0)value.toLong().toString() else "%.8f".format(java.util.Locale.US,value).trimEnd('0').trimEnd('.');error="";history=(listOf("$expression = $result")+history).take(15)}catch(e:Exception){error=e.message?:"Ошибка выражения"}}
+ val rows=listOf(listOf("7","8","9","÷"),listOf("4","5","6","×"),listOf("1","2","3","−"),listOf("(","0",")","+"),listOf("π","e","%","^"))
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  Text("Калькулятор",fontSize=26.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
+  Text("Полные выражения · скобки · проценты · степени · π",fontSize=11.sp,color=Muted)
+  Surface(color=p.panel,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp),horizontalAlignment=Alignment.End){Text("ВЫРАЖЕНИЕ",fontSize=10.sp,color=Muted);Text(expression.ifBlank{"0"},fontSize=24.sp,color=p.fg);Text(result,fontSize=34.sp,fontWeight=FontWeight.Bold,color=p.glow);if(error.isNotBlank())Text(error,color=Color(0xFFFF829F),fontSize=11.sp)}}
+  OutlinedTextField(expression,{expression=it;error=""},modifier=Modifier.fillMaxWidth(),label={Text("Введи выражение")},singleLine=true,shape=RoundedCornerShape(14.dp))
+  rows.forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){row.forEach{k->Surface(onClick={expression+=k},color=if(k in listOf("÷","×","−","+","%","^"))p.accent.copy(alpha=.22f) else p.panel,shape=RoundedCornerShape(13.dp),modifier=Modifier.weight(1f).height(52.dp)){Box(contentAlignment=Alignment.Center){Text(k,color=p.fg,fontSize=20.sp,fontWeight=FontWeight.SemiBold)}}}}}
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   OutlinedButton(onClick={if(expression.isNotEmpty())expression=expression.dropLast(1)},modifier=Modifier.weight(1f)){Text("⌫")}
+   OutlinedButton(onClick={expression="";error=""},modifier=Modifier.weight(1f)){Text("AC")}
+   Button(onClick={calculate},modifier=Modifier.weight(2f),colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Text("=")}
   }
-  OutlinedTextField(second,{second=it},modifier=Modifier.fillMaxWidth(),label={Text("Второе число")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),shape=RoundedCornerShape(14.dp))
-  Button(onClick={calculate()},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(14.dp)){Text("Посчитать")}
-  Surface(color=p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text("Результат",color=Muted,fontSize=12.sp);Text(result,color=p.glow,fontSize=27.sp,fontWeight=FontWeight.Bold)}}
-  TextButton(onClick={first="";second="";result="—";operation="+"}){Text("Очистить",color=Muted)}
+  if(history.isNotEmpty()){Row(verticalAlignment=Alignment.CenterVertically){Text("История",fontWeight=FontWeight.Bold,color=p.fg,modifier=Modifier.weight(1f));TextButton(onClick={history=emptyList()}){Text("Очистить")}};history.forEach{h->Surface(color=p.panel,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth().clickable{expression=h.substringBefore(" = ");calculate()}){Text(h,color=Muted,modifier=Modifier.padding(12.dp),fontSize=12.sp)}}}
  }
 }
-
 private fun saveBots(bots:List<BotEntry>):String{val a=JSONArray();bots.forEach{a.put(JSONObject().put("id",it.chatId).put("username",it.username).put("title",it.title).put("avatar",it.avatarPath).put("userId",it.userId).put("accountId",it.accountId))};return a.toString()}
 private fun loadBots(raw:String):List<BotEntry> = try{val a=JSONArray(raw);(0 until a.length()).map{val x=a.getJSONObject(it);BotEntry(x.getLong("id"),x.getString("username"),x.getString("title"),x.optString("avatar").takeIf{it.isNotBlank()&&it!="null"},x.optLong("userId"),x.optString("accountId","primary"))}}catch(_:Exception){emptyList()}
