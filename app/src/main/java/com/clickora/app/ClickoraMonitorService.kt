@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
@@ -31,7 +32,7 @@ class ClickoraMonitorService:Service(){
   if(monitorJob?.isActive!=true)monitorJob=scope.launch{
    launch {
     TelegramRuntime.incomingMessages.collect{message->
-     try{processMessage(message)}
+     try{processMessage(message,true)}
      catch(e:Exception){recordStatus("Ошибка обработки нового сообщения: "+(e.message?:"неизвестно"));updateNotification("Ошибка обработки сообщения")}
     }
    }
@@ -45,7 +46,7 @@ class ClickoraMonitorService:Service(){
       val account=scenario.optString("accountId","primary")
       val chatId=scenario.optLong("chatId",0L)
       val pinned=TelegramRuntime.getChatMessage(account,chatId,targetId)?:continue
-      processMessage(pinned)
+      processMessage(pinned,false)
      }
     }catch(e:Exception){recordStatus("Проверка закреплённого сообщения: "+(e.message?:"ошибка"))}
     delay(30_000L)
@@ -53,7 +54,7 @@ class ClickoraMonitorService:Service(){
   }
   return START_STICKY
  }
- private suspend fun processMessage(message:ChatMessage){
+ private suspend fun processMessage(message:ChatMessage,isNewMessage:Boolean){
   if(message.outgoing)return
   for(scenario in loadScenarios()){
    if(!scenario.optBoolean("enabled",false))continue
