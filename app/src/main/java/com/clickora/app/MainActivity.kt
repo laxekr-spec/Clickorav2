@@ -1,12 +1,7 @@
 package com.clickora.app
 import android.os.Bundle
 import android.os.Build
-import android.Manifest
 import android.app.TimePickerDialog
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -87,7 +82,6 @@ class MainActivity:ComponentActivity(){
   setContent {
    var theme by remember{mutableStateOf(prefs.getString("theme","purple")?:"purple")}
    var page by remember{mutableStateOf("Главная")}
-   var smsRefresh by remember{mutableIntStateOf(0)}
    var bots by remember{mutableStateOf(loadBots(prefs.getString("bots","[]")?:"[]"))}
    var selected by remember{mutableLongStateOf(prefs.getLong("selected_bot",0L))}
    var botInput by remember{mutableStateOf("")};var botSearch by remember{mutableStateOf("")}
@@ -170,7 +164,6 @@ class MainActivity:ComponentActivity(){
         }
        },{message,buttonText->scope.launch{try{status=TelegramRuntime.clickCallbackForMessage(activeAccountId,message.chatId,message.messageId,buttonText);log("Callback «$buttonText»: $status")}catch(e:Exception){status=e.message?:"Не удалось нажать кнопку"}}},{message,buttonText->messageNeedle=message.text;buttonNeedle=buttonText;selected=message.chatId;scenarioEnabled=true;val scenarioId=activeAccountId+":"+message.chatId;val scenario=JSONObject().put("id",scenarioId).put("enabled",false).put("accountId",activeAccountId).put("chatId",message.chatId).put("messageText",message.text).put("buttonText",buttonText).put("matchMode",matchMode).put("caseSensitive",caseSensitive).put("exactButton",exactButton).put("clickOnce",clickOnce).put("maxClicks",maxClicks).put("delayMs",delayMs).put("cooldownMs",interval*1000L);val mp=getSharedPreferences("clickora_monitor",MODE_PRIVATE);val old=try{JSONArray(mp.getString("scenarios","[]")?:"[]")}catch(_:Exception){JSONArray()};val merged=JSONArray();for(i in 0 until old.length()){val item=old.getJSONObject(i);if(item.optString("id")!=scenarioId)merged.put(item)};merged.put(scenario);mp.edit().putString("scenarios",merged.toString()).apply();page="Сценарии";status="Шаблон сохранён. Проверь совпадение текста и включи сценарий.";log("Сохранён шаблон «$buttonText»")})
        "Журнал"->LogPage(p,logs)
-       "Google SMS"->GoogleSmsPage(p,smsRefresh,{smsRefresh++})
        "Калькулятор"->CalculatorPage(p)
        "Аккаунты"->AccountsPage(p,accounts,activeAccountId,tg,{TelegramRuntime.addAccount(this@MainActivity)},{id->TelegramRuntime.switchAccount(this@MainActivity,id)},{id->TelegramRuntime.removeAccount(this@MainActivity,id)})
        else->SettingsPage(p,theme,{theme=it;prefs.edit().putString("theme",it).apply()},SecureTelegramCredentials.load(this@MainActivity)?.first?:"",SecureTelegramCredentials.hasSaved(this@MainActivity),tg,{page="Аккаунты"},
@@ -179,7 +172,7 @@ class MainActivity:ComponentActivity(){
       }
      }
      NavigationBar(containerColor=p.panel,contentColor=p.fg,modifier=Modifier.height(66.dp)){
-      listOf(Triple("Обзор",Icons.Rounded.Home,"Главная"),Triple("Боты",Icons.Rounded.SmartToy,"Боты"),Triple("Авто",Icons.Rounded.Bolt,"Сценарии"),Triple("Чаты",Icons.Rounded.ChatBubbleOutline,"Чат"),Triple("SMS",Icons.Rounded.Sms,"Google SMS"),Triple("Кальк.",Icons.Rounded.Calculate,"Калькулятор")).forEach{(label,icon,target)->
+      listOf(Triple("Обзор",Icons.Rounded.Home,"Главная"),Triple("Боты",Icons.Rounded.SmartToy,"Боты"),Triple("Авто",Icons.Rounded.Bolt,"Сценарии"),Triple("Чаты",Icons.Rounded.ChatBubbleOutline,"Чат"),Triple("Кальк.",Icons.Rounded.Calculate,"Калькулятор")).forEach{(label,icon,target)->
        NavigationBarItem(selected=page==target,onClick={page=target},icon={Icon(icon,null)},label={Text(label,fontSize=8.sp,maxLines=1)},colors=NavigationBarItemDefaults.colors(selectedIconColor=p.glow,selectedTextColor=p.glow,indicatorColor=p.accent.copy(alpha=.18f),unselectedIconColor=Muted,unselectedTextColor=Muted))
       }
      }
@@ -326,62 +319,6 @@ class MainActivity:ComponentActivity(){
  }
 }
 
-
-@Composable private fun GoogleSmsPage(p:Palette,refresh:Int,onRefresh:()->Unit){
- val context=LocalContext.current
- val scope=rememberCoroutineScope()
- var permissionGranted by remember{mutableStateOf(ContextCompat.checkSelfPermission(context,Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)}
- var stats by remember{mutableStateOf(SmsStatsSnapshot())}
- var scheduleLabel by remember{mutableStateOf("")}
- var loading by remember{mutableStateOf(false)}
- val smsPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->permissionGranted=granted;if(!granted)scheduleLabel="Android не выдал READ_SMS. Автоматический сбор недоступен на этой установке."}
- val notificationPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->scheduleLabel=if(granted)"Уведомления разрешены" else "Уведомления запрещены — отчёт сохранится в приложении"}
- LaunchedEffect(permissionGranted,refresh){
-  if(permissionGranted){loading=true;stats=withContext(Dispatchers.IO){SmsStatsReader.read(context)};loading=false}
- }
- DisposableEffect(permissionGranted){
-  val observer=if(permissionGranted)SmsStatsReader.observe(context){
-   scope.launch{loading=true;stats=withContext(Dispatchers.IO){SmsStatsReader.read(context)};loading=false}
-  }else null
-  onDispose{if(observer!=null)SmsStatsReader.stopObserve(context,observer)}
- }
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-  Text("Google SMS",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg)
-  Text("Автоматическое чтение системной SMS-базы Android. Анализируются только тип, дата, статус доставки и ID диалога — тексты сообщений, номера и содержимое чатов не читаются.",fontSize=12.sp,color=Muted)
-  if(!permissionGranted){
-   Surface(color=p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-    Icon(Icons.Rounded.SmsFailed,null,tint=p.glow,modifier=Modifier.size(28.dp))
-    Text("Нужен доступ к SMS",color=p.fg,fontWeight=FontWeight.Bold)
-    Text("Clickora запросит READ_SMS только для подсчёта отправленных SMS и статусов в системной базе, куда Google Messages записывает обычные SMS. На некоторых установках Android или при распространении через Google Play это разрешение ограничено и может быть недоступно стороннему приложению.",color=Muted,fontSize=12.sp)
-    Button(onClick={smsPermissionLauncher.launch(Manifest.permission.READ_SMS)},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Text("Разрешить автоматическую статистику")}
-   }}
-  }else{
-   if(loading)LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=p.glow)
-   stats.accessError?.let{error->Text(error,color=Color(0xFFFF8A8A),fontSize=12.sp)}
-   stats.diagnostic?.let{info->Text(info,color=Muted,fontSize=10.sp)}
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SmsMetric(p,"Отправлено",stats.sent.toString(),Icons.Rounded.Send,Modifier.weight(1f));SmsMetric(p,"Подтверждено статусом сети",stats.delivered.toString(),Icons.Rounded.DoneAll,Modifier.weight(1f))}
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SmsMetric(p,"Ошибки",stats.failed.toString(),Icons.Rounded.ErrorOutline,Modifier.weight(1f));SmsMetric(p,"Нет отчёта",stats.unknown.toString(),Icons.Rounded.HourglassEmpty,Modifier.weight(1f))}
-   SmsMetric(p,"Диалогов с отправкой",stats.threads.toString(),Icons.Rounded.Forum,Modifier.fillMaxWidth())
-   Text("СЕГОДНЯ",color=p.glow,fontWeight=FontWeight.Bold,fontSize=12.sp)
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SmsMetric(p,"Отправлено",stats.todaySent.toString(),Icons.Rounded.Send,Modifier.weight(1f));SmsMetric(p,"Подтверждено",stats.todayDelivered.toString(),Icons.Rounded.DoneAll,Modifier.weight(1f))}
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SmsMetric(p,"Ошибки",stats.todayFailed.toString(),Icons.Rounded.ErrorOutline,Modifier.weight(1f));SmsMetric(p,"Без отчёта",stats.todayUnknown.toString(),Icons.Rounded.HourglassEmpty,Modifier.weight(1f))}
-   SmsMetric(p,"Новых диалогов",stats.todayThreads.toString(),Icons.Rounded.MarkChatUnread,Modifier.fillMaxWidth())
-   OutlinedButton(onClick={scope.launch{loading=true;stats=withContext(Dispatchers.IO){SmsStatsReader.read(context)};loading=false}},modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.Refresh,null);Spacer(Modifier.width(7.dp));Text("Обновить статистику")}
-  }
-  if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
-   OutlinedButton(onClick={notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)},modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.Notifications,null);Spacer(Modifier.width(7.dp));Text("Разрешить уведомления")}
-  }
-  Button(onClick={
-   val now=java.util.Calendar.getInstance()
-   TimePickerDialog(context,{_,hour,minute->SmsReportScheduler.schedule(context,hour,minute);scheduleLabel="Ежедневный отчёт: %02d:%02d".format(hour,minute)},now.get(java.util.Calendar.HOUR_OF_DAY),now.get(java.util.Calendar.MINUTE),true).show()
-  },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=p.accent),shape=RoundedCornerShape(13.dp)){Icon(Icons.Rounded.Schedule,null);Spacer(Modifier.width(7.dp));Text("Настроить ежедневный отчёт")}
-  if(scheduleLabel.isNotBlank())Text(scheduleLabel,color=p.glow,fontSize=12.sp)
-  Text("Ограничение: Google Messages RCS-чаты не хранятся как обычные SMS в Telephony Provider и в эту статистику не попадут. Для них у Google нет публичного API сторонних приложений.",color=Muted,fontSize=10.sp)
- }
-}
-@Composable private fun SmsMetric(p:Palette,label:String,value:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier){
- Row(modifier.background(p.panel,RoundedCornerShape(15.dp)).padding(14.dp),verticalAlignment=Alignment.CenterVertically){Icon(icon,null,tint=p.glow,modifier=Modifier.size(22.dp));Spacer(Modifier.width(10.dp));Column{Text(value,color=p.fg,fontSize=20.sp,fontWeight=FontWeight.Bold);Text(label,color=Muted,fontSize=10.sp)}}
-}
 
 @Composable private fun CalculatorPage(p:Palette){
  var first by remember{mutableStateOf("")};var second by remember{mutableStateOf("")};var result by remember{mutableStateOf("—")};var operation by remember{mutableStateOf("+")}
