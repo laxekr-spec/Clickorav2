@@ -111,6 +111,9 @@ class MainActivity:ComponentActivity(){
    var clickOnce by remember{mutableStateOf(prefs.getBoolean("click_once",true))}
    var maxClicks by remember{mutableIntStateOf(prefs.getInt("max_clicks",1000).let{if(it==1)1000 else it})}
    var delayMs by remember{mutableIntStateOf(prefs.getInt("delay_ms",0))}
+   var triggerMode by remember{mutableStateOf("matching")}
+   var activeTriggerId by remember{mutableStateOf("")}
+   var triggerItems by remember{mutableStateOf<List<JSONObject>>(emptyList())}
    var chatMessages by remember{mutableStateOf<List<ChatMessage>>(emptyList())}
    var chatDraft by remember{mutableStateOf("")}
    val accountBots=bots.filter{it.accountId==activeAccountId}
