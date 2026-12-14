@@ -90,8 +90,8 @@ class ClickoraMonitorService:Service(){
    if(scenario.optBoolean("clickOnce",true)&&!clicked.add(key))continue
    val delayMs=scenario.optLong("delayMs",0L).coerceIn(0L,30000L)
    if(delayMs>0L)delay(delayMs)
+   val button=candidates.first()
    try{
-    val button=candidates.first()
     val result=TelegramRuntime.clickCallback(button)
     stats.edit().putInt("clicks_"+id,clickCount+1).putInt("total_clicks",stats.getInt("total_clicks",0)+1).putString("last_status","Callback нажата: "+button.buttonText).apply()
     lastClickAt[id]=System.currentTimeMillis()
