@@ -61,10 +61,12 @@ class ClickoraMonitorService:Service(){
    val account=scenario.optString("accountId","primary")
    val chatId=scenario.optLong("chatId",0L)
    if(account!=message.accountId||chatId!=message.chatId)continue
-   val targetMessageId=scenario.optLong("targetMessageId",0L)
-   if(targetMessageId>0L&&message.messageId!=targetMessageId)continue
-   val messageNeedle=scenario.optString("messageText","").trim()
-   if(messageNeedle.isNotBlank()&&!matches(message.text,messageNeedle,scenario))continue
+    val triggerMode=scenario.optString("triggerMode","matching")
+    if(triggerMode=="new_only"&&!isNewMessage)continue
+    val targetMessageId=scenario.optLong("targetMessageId",0L)
+    if(triggerMode!="new_only"&&targetMessageId>0L&&message.messageId!=targetMessageId)continue
+    val messageNeedle=scenario.optString("messageText","").trim()
+    if(triggerMode!="new_only"&&messageNeedle.isNotBlank()&&!matches(message.text,messageNeedle,scenario))continue
    val buttonNeedle=scenario.optString("buttonText","").trim()
    if(buttonNeedle.isBlank())continue
    val exact=scenario.optBoolean("exactButton",true)
@@ -93,17 +95,24 @@ class ClickoraMonitorService:Service(){
     val result=TelegramRuntime.clickCallback(button)
     stats.edit().putInt("clicks_"+id,clickCount+1).putInt("total_clicks",stats.getInt("total_clicks",0)+1).putString("last_status","Callback нажата: "+button.buttonText).apply()
     lastClickAt[id]=System.currentTimeMillis()
-    recordStatus("Успешно нажата одна кнопка: "+button.buttonText+" · "+result)
-    updateNotification("Callback нажата: "+button.buttonText)
+     val event="✓ Кнопка нажата: "+button.buttonText
+     recordStatus(event)
+     appendImportantEvent(event)
+     Toast.makeText(applicationContext,event,Toast.LENGTH_SHORT).show()
+     updateNotification("Callback нажата: "+button.buttonText)
    }catch(e:Exception){
     if(scenario.optBoolean("clickOnce",true))clicked.remove(key)
-    recordStatus("Ошибка callback: "+(e.message?:"неизвестно"))
-    updateNotification("Ошибка callback")
+     val event="✕ Не удалось нажать «"+button.buttonText+"»: "+(e.message?:"ошибка")
+     recordStatus(event)
+     appendImportantEvent(event)
+     Toast.makeText(applicationContext,event,Toast.LENGTH_SHORT).show()
+     updateNotification("Ошибка callback")
    }
   }
  }
 
  private fun recordStatus(value:String){getSharedPreferences("clickora_monitor_stats",Context.MODE_PRIVATE).edit().putString("last_status",value).apply()}
+  private fun appendImportantEvent(value:String){val prefs=getSharedPreferences("clickora_monitor_stats",Context.MODE_PRIVATE);val events=try{org.json.JSONArray(prefs.getString("important_events","[]")?:"[]")}catch(_:Exception){org.json.JSONArray()};events.put(org.json.JSONObject().put("time",System.currentTimeMillis()).put("text",value));while(events.length()>50)events.remove(0);prefs.edit().putString("important_events",events.toString()).apply()}
  private fun loadScenarios():List<JSONObject>{
   val raw=getSharedPreferences("clickora_monitor",Context.MODE_PRIVATE).getString("scenarios","[]")?:"[]"
   return try{val a=org.json.JSONArray(raw);(0 until a.length()).map{a.getJSONObject(it)}}catch(_:Exception){emptyList()}
