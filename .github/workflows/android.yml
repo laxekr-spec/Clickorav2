@@ -25,12 +25,14 @@ jobs:
           java-version: "17"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug :baselineprofile:assemble
       - name: Decode stable release keystore
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != '' }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/clickora-release.jks"
+      - name: Build debug APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/clickora-release.jks
+        run: gradle --no-daemon :app:assembleDebug :baselineprofile:assemble
       - name: Build stable signed release APK
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != '' }}
         env:
