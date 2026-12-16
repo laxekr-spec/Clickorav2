@@ -7,6 +7,8 @@ import android.app.TimePickerDialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -321,6 +323,14 @@ Text("Выбранный бот",color=p.fg,fontWeight=FontWeight.Bold,fontSize=
  }
 @Composable private fun SettingsPage(p:Palette,theme:String,darkTheme:Boolean,onTheme:(String)->Unit,apiId:String,credentialsSaved:Boolean,tg:TelegramUiState,onAccounts:()->Unit,onSaveApi:(String,String)->Unit,onDeleteApi:()->Unit){
  var id by remember(apiId){mutableStateOf(apiId)};var hash by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var code by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
+ val context=LocalContext.current
+ var backupStatus by remember{mutableStateOf("")}
+ val exportBackup=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+  if(uri!=null) try{ClickoraBackup.export(context,uri);backupStatus="Резервная копия сохранена"}catch(e:Exception){backupStatus="Ошибка экспорта: ${e.message}"}
+ }
+ val importBackup=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+  if(uri!=null) try{ClickoraBackup.import(context,uri);backupStatus="Настройки восстановлены. Перезапусти Clickora и заново войди в Telegram."}catch(e:Exception){backupStatus="Ошибка восстановления: ${e.message}"}
+ }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
   Text("Настройки",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg);Text("Внешний вид",color=p.fg,fontWeight=FontWeight.SemiBold)
   themes.chunked(2).forEach{pair->
@@ -358,6 +368,12 @@ Text("Выбранный бот",color=p.fg,fontWeight=FontWeight.Bold,fontSize=
   if(credentialsSaved)TextButton(onClick=onDeleteApi){Text("Удалить сохранённые API-данные",color=Muted)}
   HorizontalDivider(color=Muted.copy(alpha=.25f));Text("Безопасность и хранение",color=p.fg,fontWeight=FontWeight.SemiBold)
   Text("API Hash хранится в Android Keystore. Локальная TDLib-сессия находится в приватном каталоге приложения.",color=Muted,fontSize=10.sp)
+  HorizontalDivider(color=Muted.copy(alpha=.25f))
+  Text("Резервная копия",color=p.fg,fontWeight=FontWeight.SemiBold)
+  Text("Сохранит шаблоны, список ботов, темы, параметры автоматизации, аккаунты и отложенные действия. API Hash и активные Telegram-сессии не переносятся — после переустановки потребуется заново подключить Telegram.",color=Muted,fontSize=10.sp)
+  Button(onClick={exportBackup.launch("Clickora-backup.json")},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=p.accent)){Icon(Icons.Rounded.Backup,null);Spacer(Modifier.width(8.dp));Text("Создать резервную копию")}
+  OutlinedButton(onClick={importBackup.launch(arrayOf("application/json","text/json"))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Icon(Icons.Rounded.Restore,null);Spacer(Modifier.width(8.dp));Text("Восстановить из копии")}
+  if(backupStatus.isNotBlank())Text(backupStatus,color=p.glow,fontSize=11.sp)
  }
 }
 @OptIn(ExperimentalFoundationApi::class) @Composable private fun ChatPage(p:Palette,bot:BotEntry?,messages:List<ChatMessage>,draft:String,onDraft:(String)->Unit,onSend:()->Unit,onCallback:(ChatMessage,String)->Unit,onTemplate:(ChatMessage,String)->Unit){
