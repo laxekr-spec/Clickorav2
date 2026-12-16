@@ -32,9 +32,9 @@ jobs:
           with open(path, "wb") as f:
               f.write(base64.b64decode(data["keystore_base64"]))
           with open(os.environ["GITHUB_ENV"], "a") as f:
-              f.write("KEYSTORE_PASSWORD=" + data["keystore_password"] + "\\n")
-              f.write("KEY_ALIAS=" + data["key_alias"] + "\\n")
-              f.write("KEY_PASSWORD=" + data["key_password"] + "\\n")
+              f.write("KEYSTORE_PASSWORD=" + data["keystore_password"] + "\n")
+              f.write("KEY_ALIAS=" + data["key_alias"] + "\n")
+              f.write("KEY_PASSWORD=" + data["key_password"] + "\n")
           PY
       - name: Build debug APK
         env:
