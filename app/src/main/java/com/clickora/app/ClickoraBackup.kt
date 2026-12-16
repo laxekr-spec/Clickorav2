@@ -15,6 +15,7 @@ object ClickoraBackup {
     private val preferenceFiles = listOf(
         "clickora",
         "clickora_monitor",
+        "clickora_monitor_stats",
         "clickora_accounts",
         "clickora_scheduled_actions",
         "clickora_migrations"
