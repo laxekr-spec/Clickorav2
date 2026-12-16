@@ -306,7 +306,33 @@ Text("Выбранный бот",color=p.fg,fontWeight=FontWeight.Bold,fontSize=
  var id by remember(apiId){mutableStateOf(apiId)};var hash by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var code by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
   Text("Настройки",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg);Text("Внешний вид",color=p.fg,fontWeight=FontWeight.SemiBold)
-  themes.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){pair.forEach{(key,label)->Surface(onClick={onTheme(key)},color=if(theme==key)p.accent.copy(alpha=.22f) else p.panel,shape=RoundedCornerShape(15.dp),modifier=Modifier.weight(1f).border(if(theme==key)1.dp else 0.dp,p.glow.copy(alpha=.65f),RoundedCornerShape(15.dp))){Column(Modifier.padding(12.dp)){Box(Modifier.fillMaxWidth().height(48.dp).background(Brush.linearGradient(listOf(palette(key,darkTheme).glow.copy(alpha=.85f),palette(key,darkTheme).accent,palette(key,darkTheme).bg)),RoundedCornerShape(10.dp)).border(1.dp,palette(key,darkTheme).accent,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Text(if(key=="anime"||key=="sakura")"🦊  ✦  ♡" else "✦  ✧  ✦",color=Color.White,fontSize=17.sp)};Spacer(Modifier.height(6.dp));Text(label,color=p.fg,fontSize=12.sp,fontWeight=FontWeight.SemiBold)}}};if(pair.size==1)Spacer(Modifier.weight(1f))}}
+  themes.chunked(2).forEach{pair->
+   Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
+    pair.forEach{(key,label)->
+     val preview=palette(key,darkTheme)
+     val selected=theme==key
+     Surface(onClick={onTheme(key)},color=if(selected)p.accent.copy(alpha=.08f) else p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.weight(1f).border(if(selected)2.dp else 1.dp,if(selected)p.accent else p.panel2,RoundedCornerShape(16.dp))){
+      Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+       Surface(color=preview.bg,shape=RoundedCornerShape(11.dp),modifier=Modifier.fillMaxWidth()){
+        Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+         Surface(color=preview.panel,shape=RoundedCornerShape(8.dp),modifier=Modifier.fillMaxWidth().border(1.dp,preview.accent.copy(alpha=.35f),RoundedCornerShape(8.dp))){
+          Column(Modifier.padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+           Text("Автоматизация активирована",color=preview.fg,fontSize=9.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+           Text("Сценарий включён",color=preview.glow,fontSize=8.sp,maxLines=1)
+           Button(onClick={onTheme(key)},modifier=Modifier.fillMaxWidth().height(27.dp),contentPadding=PaddingValues(horizontal=5.dp,vertical=0.dp),shape=RoundedCornerShape(7.dp),colors=ButtonDefaults.buttonColors(containerColor=preview.accent)){
+            Text("Остановить",fontSize=9.sp,maxLines=1)
+           }
+          }
+         }
+        }
+       }
+       Text(label,color=p.fg,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+      }
+     }
+    }
+    if(pair.size==1)Spacer(Modifier.weight(1f))
+   }
+  }
   Surface(onClick=onAccounts,color=p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.ManageAccounts,null,tint=p.glow);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Аккаунты Telegram",color=p.fg,fontWeight=FontWeight.SemiBold);Text("Добавление, переключение и профили",color=Muted,fontSize=11.sp)};Icon(Icons.Rounded.ChevronRight,null,tint=Muted)}}
   Text("Подключение Telegram",color=p.fg,fontWeight=FontWeight.SemiBold)
   OutlinedTextField(id,{id=it.filter(Char::isDigit)},modifier=Modifier.fillMaxWidth(),label={Text("API ID")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,shape=RoundedCornerShape(14.dp))
