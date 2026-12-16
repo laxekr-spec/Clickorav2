@@ -37,7 +37,7 @@ android {
     }
     buildTypes {
         debug {
-            signingConfig = signingConfigs.findByName("stableRelease")
+            signingConfigs.findByName("stableRelease")?.let { signingConfig = it }
         }
         release {
             isMinifyEnabled = true
