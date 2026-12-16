@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
@@ -45,32 +46,24 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-private val Purple=Color(0xFF7967FF)
-private val Neon=Color(0xFF56E0C0)
-private val Muted=Color(0xFF9AAABD)
+private val Muted=Color(0xFFA1A1A6)
 private data class SequenceStep(val buttonText:String, val messageMode:String="either", val delayMs:Int=500, val timeoutMs:Int=30000)
 private data class Palette(val bg:Color,val panel:Color,val panel2:Color,val accent:Color,val glow:Color,val fg:Color)
-private fun palette(key:String):Palette {
- return when(key) {
-  "blue" -> Palette(Color(0xFF071624),Color(0xFF102536),Color(0xFF18364A),Color(0xFF258BFF),Color(0xFF66D8FF),Color.White)
-  "purple" -> Palette(Color(0xFF080F1B),Color(0xFF111D2D),Color(0xFF1A2B40),Color(0xFF7967FF),Color(0xFF56E0C0),Color(0xFFF2F6FF))
-  "green" -> Palette(Color(0xFF06150F),Color(0xFF10251B),Color(0xFF183629),Color(0xFF16B86A),Color(0xFF62E6A3),Color.White)
-  "red" -> Palette(Color(0xFF19090F),Color(0xFF2A111D),Color(0xFF381725),Color(0xFFEF3F70),Color(0xFFFF829F),Color.White)
-  "gold" -> Palette(Color(0xFF191207),Color(0xFF2B2110),Color(0xFF3B2C15),Color(0xFFE7A82C),Color(0xFFFFD477),Color.White)
-  "gray" -> Palette(Color(0xFF111318),Color(0xFF20232B),Color(0xFF2C303A),Color(0xFF8C96AA),Color(0xFFC0C8D6),Color.White)
-  "anime" -> Palette(Color(0xFF10091F),Color(0xFF211332),Color(0xFF33204A),Color(0xFF9A48FF),Color(0xFFFF9BE8),Color.White)
-  "sakura" -> Palette(Color(0xFF1C0C1B),Color(0xFF32172F),Color(0xFF492344),Color(0xFFEF72B8),Color(0xFFFFB8DF),Color.White)
-  "ocean" -> Palette(Color(0xFF031C2A),Color(0xFF0A3041),Color(0xFF12485A),Color(0xFF00A8C8),Color(0xFF72E9FF),Color.White)
-  "aurora" -> Palette(Color(0xFF071525),Color(0xFF10283A),Color(0xFF1A3B45),Color(0xFF32C6A0),Color(0xFF9CFFE0),Color.White)
-  "sunset" -> Palette(Color(0xFF210D19),Color(0xFF38172A),Color(0xFF54213A),Color(0xFFFF6B6B),Color(0xFFFFC078),Color.White)
-  "cyber" -> Palette(Color(0xFF070B18),Color(0xFF111A2D),Color(0xFF1A2940),Color(0xFF00D5FF),Color(0xFFB4FFFA),Color.White)
-  "midnight" -> Palette(Color(0xFF090B1D),Color(0xFF171A36),Color(0xFF242952),Color(0xFF596DFF),Color(0xFFA8B7FF),Color.White)
-  "lavender" -> Palette(Color(0xFF171027),Color(0xFF2A1D43),Color(0xFF3B2A59),Color(0xFFAA8BFF),Color(0xFFE2D6FF),Color.White)
-  "light" -> Palette(Color(0xFFF3F0F9),Color.White,Color(0xFFE9E3F3),Color(0xFF8138E8),Color(0xFFB66CFF),Color(0xFF20182C))
-  else -> Palette(Color(0xFF080615),Color(0xFF151126),Color(0xFF211638),Purple,Neon,Color.White)
+private fun palette(key:String,dark:Boolean):Palette {
+ val colors=when(key) {
+  "winter" -> Color(0xFF7DB7FF) to Color(0xFFB8E1FF)
+  "violet" -> Color(0xFFBF5AF2) to Color(0xFF8E5CFF)
+  "blue" -> Color(0xFF0A84FF) to Color(0xFF64D2FF)
+  "green" -> Color(0xFF30D158) to Color(0xFF63E6A1)
+  "red" -> Color(0xFFFF375F) to Color(0xFFFF6482)
+  "gold" -> Color(0xFFFFB340) to Color(0xFFFFD60A)
+  "silver" -> Color(0xFF8E8E93) to Color(0xFFC7C7CC)
+  else -> Color(0xFF7DB7FF) to Color(0xFFB8E1FF)
  }
+ return if(dark) Palette(Color(0xFF000000),Color(0xFF1C1C1E),Color(0xFF2C2C2E),colors.first,colors.second,Color.White)
+ else Palette(Color(0xFFF2F2F7),Color.White,Color(0xFFE5E5EA),colors.first,colors.second,Color(0xFF1C1C1E))
 }
-private val themes=listOf("purple" to "Obsidian Aurora","anime" to "Аниме / Неон","sakura" to "Сакура","blue" to "Синяя","ocean" to "Океан","green" to "Зелёная","aurora" to "Северное сияние","red" to "Красная","sunset" to "Закат","gold" to "Золотая","cyber" to "Киберпанк","midnight" to "Полночь","lavender" to "Лаванда","gray" to "Серая")
+private val themes=listOf("winter" to "Зимняя","violet" to "Фиолетовая","blue" to "Синяя","green" to "Зелёная","red" to "Красная","gold" to "Золотая","silver" to "Серебряная")
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
   val migrations=getSharedPreferences("clickora_migrations",MODE_PRIVATE)
@@ -81,7 +74,8 @@ class MainActivity:ComponentActivity(){
   }
   val prefs=getSharedPreferences("clickora",MODE_PRIVATE)
   setContent {
-   var theme by remember{mutableStateOf(prefs.getString("theme","purple")?:"purple")}
+   var theme by remember{mutableStateOf((prefs.getString("theme","winter")?:"winter").takeIf{key->themes.any{it.first==key}}?:"winter")}
+   val darkTheme=isSystemInDarkTheme()
    var page by remember{mutableStateOf("Главная")}
    var bots by remember{mutableStateOf(loadBots(prefs.getString("bots","[]")?:"[]"))}
    var selected by remember{mutableLongStateOf(prefs.getLong("selected_bot",0L))}
@@ -109,7 +103,7 @@ class MainActivity:ComponentActivity(){
    var chatMessages by remember{mutableStateOf<List<ChatMessage>>(emptyList())}
    var chatDraft by remember{mutableStateOf("")}
    val accountBots=bots.filter{it.accountId==activeAccountId}
-   val p=palette(theme);val scheme=if(theme=="light")lightColorScheme(primary=p.accent,background=p.bg,surface=p.panel,onPrimary=Color.White,onBackground=p.fg,onSurface=p.fg) else darkColorScheme(primary=p.glow,background=p.bg,surface=p.panel,onPrimary=Color.White,onBackground=p.fg,onSurface=p.fg,secondary=Muted)
+   val p=palette(theme,darkTheme);val scheme=if(!darkTheme)lightColorScheme(primary=p.accent,onPrimary=Color.White,secondary=p.glow,background=p.bg,surface=p.panel,surfaceVariant=p.panel2,onBackground=p.fg,onSurface=p.fg,onSurfaceVariant=Muted,outline=Color(0x1F000000)) else darkColorScheme(primary=p.accent,onPrimary=Color.White,secondary=p.glow,background=p.bg,surface=p.panel,surfaceVariant=p.panel2,onBackground=p.fg,onSurface=p.fg,onSurfaceVariant=Muted,outline=Color(0x33FFFFFF))
    fun log(s:String){logs=(listOf(s)+logs).take(100)}
    LaunchedEffect(bots){prefs.edit().putString("bots",saveBots(bots)).apply()}
    LaunchedEffect(activeAccountId,bots){val saved=prefs.getLong("selected_bot_$activeAccountId",0L);if(accountBots.none{it.chatId==saved})selected=accountBots.firstOrNull()?.chatId?:0L else selected=saved}
@@ -171,7 +165,7 @@ class MainActivity:ComponentActivity(){
        "Журнал"->LogPage(p,logs)
        "Калькулятор"->CalculatorPage(p)
        "Аккаунты"->AccountsPage(p,accounts,activeAccountId,tg,{TelegramRuntime.addAccount(this@MainActivity)},{id->TelegramRuntime.switchAccount(this@MainActivity,id)},{id->TelegramRuntime.removeAccount(this@MainActivity,id)})
-       else->SettingsPage(p,theme,{theme=it;prefs.edit().putString("theme",it).apply()},SecureTelegramCredentials.load(this@MainActivity)?.first?:"",SecureTelegramCredentials.hasSaved(this@MainActivity),tg,{page="Аккаунты"},
+       else->SettingsPage(p,theme,darkTheme,{theme=it;prefs.edit().putString("theme",it).apply()},SecureTelegramCredentials.load(this@MainActivity)?.first?:"",SecureTelegramCredentials.hasSaved(this@MainActivity),tg,{page="Аккаунты"},
         {id,hash->try{if(hash.isNotBlank())SecureTelegramCredentials.save(this@MainActivity,id,hash);TelegramRuntime.start(this@MainActivity)}catch(e:Exception){status=e.message?:"Ошибка сохранения API"}},
         {SecureTelegramCredentials.clear(this@MainActivity);status="API-данные удалены. TDLib-сессия хранится отдельно."})
       }
@@ -270,11 +264,11 @@ class MainActivity:ComponentActivity(){
 }
 @Composable private fun ToggleRow(p:Palette,label:String,value:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,color=p.fg,fontSize=13.sp,modifier=Modifier.weight(1f));Switch(checked=value,onCheckedChange=onChange,colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=p.accent))}}
 @Composable private fun LogPage(p:Palette,logs:List<String>){Column(Modifier.fillMaxSize().padding(16.dp)){Text("Журнал действий",fontSize=22.sp,fontWeight=FontWeight.Bold,color=p.fg);Spacer(Modifier.height(12.dp));LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(logs){Surface(color=p.panel,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.History,null,tint=p.glow);Spacer(Modifier.width(10.dp));Text(it,color=p.fg,fontSize=12.sp)}}}}}}
-@Composable private fun SettingsPage(p:Palette,theme:String,onTheme:(String)->Unit,apiId:String,credentialsSaved:Boolean,tg:TelegramUiState,onAccounts:()->Unit,onSaveApi:(String,String)->Unit,onDeleteApi:()->Unit){
+@Composable private fun SettingsPage(p:Palette,theme:String,darkTheme:Boolean,onTheme:(String)->Unit,apiId:String,credentialsSaved:Boolean,tg:TelegramUiState,onAccounts:()->Unit,onSaveApi:(String,String)->Unit,onDeleteApi:()->Unit){
  var id by remember(apiId){mutableStateOf(apiId)};var hash by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var code by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
   Text("Настройки",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=p.fg);Text("Внешний вид",color=p.fg,fontWeight=FontWeight.SemiBold)
-  themes.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){pair.forEach{(key,label)->Surface(onClick={onTheme(key)},color=if(theme==key)p.accent.copy(alpha=.22f) else p.panel,shape=RoundedCornerShape(15.dp),modifier=Modifier.weight(1f).border(if(theme==key)1.dp else 0.dp,p.glow.copy(alpha=.65f),RoundedCornerShape(15.dp))){Column(Modifier.padding(12.dp)){Box(Modifier.fillMaxWidth().height(48.dp).background(Brush.linearGradient(listOf(palette(key).glow.copy(alpha=.85f),palette(key).accent,palette(key).bg)),RoundedCornerShape(10.dp)).border(1.dp,palette(key).accent,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Text(if(key=="anime"||key=="sakura")"🦊  ✦  ♡" else "✦  ✧  ✦",color=Color.White,fontSize=17.sp)};Spacer(Modifier.height(6.dp));Text(label,color=p.fg,fontSize=12.sp,fontWeight=FontWeight.SemiBold)}}};if(pair.size==1)Spacer(Modifier.weight(1f))}}
+  themes.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){pair.forEach{(key,label)->Surface(onClick={onTheme(key)},color=if(theme==key)p.accent.copy(alpha=.22f) else p.panel,shape=RoundedCornerShape(15.dp),modifier=Modifier.weight(1f).border(if(theme==key)1.dp else 0.dp,p.glow.copy(alpha=.65f),RoundedCornerShape(15.dp))){Column(Modifier.padding(12.dp)){Box(Modifier.fillMaxWidth().height(48.dp).background(Brush.linearGradient(listOf(palette(key,darkTheme).glow.copy(alpha=.85f),palette(key,darkTheme).accent,palette(key,darkTheme).bg)),RoundedCornerShape(10.dp)).border(1.dp,palette(key).accent,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Text(if(key=="anime"||key=="sakura")"🦊  ✦  ♡" else "✦  ✧  ✦",color=Color.White,fontSize=17.sp)};Spacer(Modifier.height(6.dp));Text(label,color=p.fg,fontSize=12.sp,fontWeight=FontWeight.SemiBold)}}};if(pair.size==1)Spacer(Modifier.weight(1f))}}
   Surface(onClick=onAccounts,color=p.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.ManageAccounts,null,tint=p.glow);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Аккаунты Telegram",color=p.fg,fontWeight=FontWeight.SemiBold);Text("Добавление, переключение и профили",color=Muted,fontSize=11.sp)};Icon(Icons.Rounded.ChevronRight,null,tint=Muted)}}
   Text("Подключение Telegram",color=p.fg,fontWeight=FontWeight.SemiBold)
   OutlinedTextField(id,{id=it.filter(Char::isDigit)},modifier=Modifier.fillMaxWidth(),label={Text("API ID")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,shape=RoundedCornerShape(14.dp))
