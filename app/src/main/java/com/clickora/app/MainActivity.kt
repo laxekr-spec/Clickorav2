@@ -6,6 +6,7 @@ import android.os.Build
 import android.app.TimePickerDialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -68,6 +69,7 @@ private fun palette(key:String,dark:Boolean):Palette {
 private val themes=listOf("winter" to "Зимняя","violet" to "Фиолетовая","blue" to "Синяя","green" to "Зелёная","red" to "Красная","gold" to "Золотая","silver" to "Серебряная")
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
+  enableEdgeToEdge()
   val migrations=getSharedPreferences("clickora_migrations",MODE_PRIVATE)
   if(!migrations.getBoolean("repeat_callback_defaults_v1",false)){
    val monitor=getSharedPreferences("clickora_monitor",MODE_PRIVATE)
