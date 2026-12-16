@@ -36,6 +36,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.findByName("stableRelease")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
