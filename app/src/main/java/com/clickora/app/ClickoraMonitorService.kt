@@ -19,7 +19,7 @@ class ClickoraMonitorService:Service(){
  private val job=SupervisorJob()
  private val scope=CoroutineScope(job+Dispatchers.IO)
  private val clicked=ConcurrentHashMap.newKeySet<String>()
-  private val lastClickAt=ConcurrentHashMap<String,Long>()
+ private val lastClickAt=ConcurrentHashMap<String,Long>()
  private var monitorJob:Job?=null
  override fun onBind(intent:Intent?):IBinder?=null
  override fun onCreate(){super.onCreate();createChannel()}
@@ -31,6 +31,7 @@ class ClickoraMonitorService:Service(){
   if(monitorJob?.isActive!=true)monitorJob=scope.launch{
    TelegramRuntime.incomingMessages.collect{message->
     try{processMessage(message)}
+    catch(e:CancellationException){throw e}
     catch(e:Exception){recordStatus("Ошибка обработки нового сообщения: "+(e.message?:"неизвестно"));updateNotification("Ошибка обработки сообщения")}
    }
   }
@@ -85,7 +86,13 @@ class ClickoraMonitorService:Service(){
     val newCount=clickCount+successfulClicks;val total=stats.getInt("total_clicks",0)+successfulClicks
     stats.edit().putInt("clicks_"+id,newCount).putInt("total_clicks",total).putString("last_status","Цепочка успешно завершена · "+candidates.first().buttonText).apply()
     lastClickAt[id]=System.currentTimeMillis();recordStatus("Цепочка успешно завершена");updateNotification("Цепочка завершена")
-   }catch(e:Exception){if(scenario.optBoolean("clickOnce",true))clicked.remove(key);recordStatus("Ошибка callback: "+(e.message?:"неизвестно"));updateNotification("Ошибка callback: "+(e.message?.take(90)?:"неизвестно"))}
+   }catch(e:CancellationException){
+    throw e
+   }catch(e:Exception){
+    if(scenario.optBoolean("clickOnce",true))clicked.remove(key)
+    recordStatus("Ошибка callback: "+(e.message?:"неизвестно"))
+    updateNotification("Ошибка callback: "+(e.message?.take(90)?:"неизвестно"))
+   }
   }
  }
  private suspend fun waitForSequenceButton(account:String,chatId:Long,previousMessageId:Long,needle:String,mode:String,timeoutMs:Long):CallbackButtonInfo?{
