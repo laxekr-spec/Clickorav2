@@ -11,10 +11,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      CLICKORA_SIGNING_BUNDLE: ${{ secrets.CLICKORA_SIGNING_BUNDLE }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,15 +23,25 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Decode stable release keystore
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != '' }}
+        if: ${{ env.CLICKORA_SIGNING_BUNDLE != '' }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/clickora-release.jks"
+          python3 - <<'PY'
+          import base64, json, os
+          data = json.loads(base64.b64decode(os.environ["CLICKORA_SIGNING_BUNDLE"]))
+          path = os.path.join(os.environ["RUNNER_TEMP"], "clickora-release.jks")
+          with open(path, "wb") as f:
+              f.write(base64.b64decode(data["keystore_base64"]))
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write("KEYSTORE_PASSWORD=" + data["keystore_password"] + "\\n")
+              f.write("KEY_ALIAS=" + data["key_alias"] + "\\n")
+              f.write("KEY_PASSWORD=" + data["key_password"] + "\\n")
+          PY
       - name: Build debug APK
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/clickora-release.jks
         run: gradle --no-daemon :app:assembleDebug :baselineprofile:assemble
       - name: Build stable signed release APK
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != '' }}
+        if: ${{ env.CLICKORA_SIGNING_BUNDLE != '' }}
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/clickora-release.jks
         run: gradle --no-daemon :app:assembleRelease
@@ -46,7 +53,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Upload stable release APK
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != '' }}
+        if: ${{ env.CLICKORA_SIGNING_BUNDLE != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: clickora-stable-release-apk
