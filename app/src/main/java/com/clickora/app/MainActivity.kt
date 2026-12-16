@@ -1,4 +1,6 @@
 package com.clickora.app
+
+import com.clickora.ui.components.ClickoraBackdrop
 import android.os.Bundle
 import android.os.Build
 import android.app.TimePickerDialog
@@ -135,7 +137,7 @@ class MainActivity:ComponentActivity(){
      } catch(_:Exception){}
     }
    }
-   MaterialTheme(colorScheme=scheme){Surface(Modifier.fillMaxSize(),color=p.bg){
+   MaterialTheme(colorScheme=scheme){ClickoraBackdrop {
     Column(Modifier.fillMaxSize()){
      Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(p.panel,p.bg,p.panel2))).padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
       Box(Modifier.size(42.dp).background(Brush.linearGradient(listOf(p.accent,p.glow)),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.NearMe,null,tint=Color.White,modifier=Modifier.size(26.dp))}
