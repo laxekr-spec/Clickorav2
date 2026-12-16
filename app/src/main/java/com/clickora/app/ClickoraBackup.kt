@@ -83,5 +83,6 @@ object ClickoraBackup {
             }
             check(editor.commit()) { "Не удалось восстановить настройки $name" }
         }
+        TelegramActionScheduler.restore(context)
     }
 }
