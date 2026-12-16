@@ -19,6 +19,13 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
 }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
@@ -33,4 +40,6 @@ dependencies {
     implementation("io.github.tdlib-android:core:0.1.3")
     implementation("io.github.tdlib-android:ktx:0.1.3")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    baselineProfile(project(":baselineprofile"))
 }
