@@ -37,9 +37,39 @@ object TelegramActionScheduler {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val list = try { JSONArray(prefs.getString("items", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         list.put(JSONObject().put("id", id).put("at", at).put("kind", if (action == ACTION_SEND) "send" else "callback")
-            .put("chat", chat).put("account", account).put("text", text).put("button", button))
+            .put("chat", chat).put("message", message).put("account", account).put("text", text).put("button", button))
         prefs.edit().putString("items", list.toString()).apply()
         return id
+    }
+
+    fun restore(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val old = try { JSONArray(prefs.getString("items", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val remaining = JSONArray()
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        for (i in 0 until old.length()) {
+            val item = old.optJSONObject(i) ?: continue
+            val at = item.optLong("at", 0L)
+            if (at <= System.currentTimeMillis()) continue
+            val id = item.optString("id")
+            val kind = item.optString("kind")
+            val action = if (kind == "send") ACTION_SEND else ACTION_CALLBACK
+            val intent = Intent(context, ScheduledTelegramActionReceiver::class.java).setAction(action)
+                .putExtra("id", id)
+                .putExtra("account", item.optString("account"))
+                .putExtra("chat", item.optLong("chat"))
+                .putExtra("message", item.optLong("message"))
+                .putExtra("button", item.optString("button"))
+                .putExtra("text", item.optString("text"))
+            val pending = PendingIntent.getBroadcast(
+                context, id.hashCode(), intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (Build.VERSION.SDK_INT >= 23) alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            else alarm.set(AlarmManager.RTC_WAKEUP, at, pending)
+            remaining.put(item)
+        }
+        prefs.edit().putString("items", remaining.toString()).apply()
     }
 
     internal fun markFinished(context: Context, id: String, status: String) {
