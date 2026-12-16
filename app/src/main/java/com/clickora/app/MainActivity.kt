@@ -29,7 +29,15 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import coil.compose.AsyncImage
 import androidx.compose.runtime.*
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -66,8 +74,8 @@ private fun palette(key:String,dark:Boolean):Palette {
   "silver" -> Color(0xFF8E8E93) to Color(0xFFC7C7CC)
   else -> Color(0xFF7DB7FF) to Color(0xFFB8E1FF)
  }
- return if(dark) Palette(Color(0xFF000000),Color(0xFF1C1C1E),Color(0xFF2C2C2E),colors.first,colors.second,Color.White)
- else Palette(Color(0xFFF2F2F7),Color.White,Color(0xFFE5E5EA),colors.first,colors.second,Color(0xFF1C1C1E))
+ return if(dark) Palette(Color(0xFF000000),Color(0xFF1C1C1E).copy(alpha=.78f),Color(0xFF2C2C2E).copy(alpha=.62f),colors.first,colors.second,Color.White)
+ else Palette(Color(0xFFF2F2F7),Color.White.copy(alpha=.78f),Color(0xFFE5E5EA).copy(alpha=.62f),colors.first,colors.second,Color(0xFF1C1C1E))
 }
 private val themes=listOf("winter" to "Зимняя","violet" to "Фиолетовая","blue" to "Синяя","green" to "Зелёная","red" to "Красная","gold" to "Золотая","silver" to "Серебряная")
 class MainActivity:ComponentActivity(){
@@ -152,7 +160,7 @@ class MainActivity:ComponentActivity(){
    }
    MaterialTheme(colorScheme=scheme){ClickoraBackdrop {
     Column(Modifier.fillMaxSize()){
-     Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(p.panel,p.bg,p.panel2))).padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
+     Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(p.panel.copy(alpha=.92f),p.bg.copy(alpha=.72f),p.panel2.copy(alpha=.88f)))).border(0.7.dp,Color.White.copy(alpha=.12f)).padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
       Box(Modifier.size(42.dp).background(Brush.linearGradient(listOf(p.accent,p.glow)),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.NearMe,null,tint=Color.White,modifier=Modifier.size(26.dp))}
       Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text("Clickora",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=p.fg);Text("TELEGRAM AUTOMATION",fontSize=9.sp,letterSpacing=1.8.sp,color=Muted)}
       Box(Modifier.size(8.dp).background(if(tg.authorized)Color(0xFF42E69A) else Color(0xFF6D6879),CircleShape));Spacer(Modifier.width(6.dp));Text(if(tg.authorized)"Онлайн" else "Оффлайн",fontSize=11.sp,color=Muted)
@@ -160,7 +168,15 @@ class MainActivity:ComponentActivity(){
       IconButton(onClick={page="Настройки"}){Icon(Icons.Rounded.Settings,null,tint=p.glow)}
      }
      Box(Modifier.weight(1f)){
-      when(page){
+      AnimatedContent(
+       targetState = page,
+       label = "page-transition",
+       transitionSpec = {
+        (fadeIn(animationSpec = tween(260)) + slideInHorizontally(animationSpec = tween(300)) { it / 14 }) togetherWith
+         (fadeOut(animationSpec = tween(150)) + slideOutHorizontally(animationSpec = tween(180)) { -it / 18 })
+       },
+      ) { targetPage ->
+       when(targetPage){
        "Главная"->HomePage(p,tg.status,tg.authorized,accountBots.firstOrNull{it.chatId==selected},accountBots.size,found.size,enabled,{if(!enabled){if(!scenarioEnabled){status="Сначала активируй сценарий в его настройках"}else if(!backgroundWork){status="Включи «Работа в фоне» в настройке сценария"}else if(selected==0L||messageNeedle.isBlank()||buttonNeedle.isBlank()){status="Выбери бота и задай текст сообщения и callback-кнопки"}else{val scenarioId=activeAccountId+":"+selected;val scenario=JSONObject().put("id",scenarioId).put("enabled",scenarioEnabled).put("accountId",activeAccountId).put("chatId",selected).put("messageText",messageNeedle).put("buttonText",buttonNeedle).put("matchMode",matchMode).put("caseSensitive",caseSensitive).put("exactButton",exactButton).put("clickOnce",clickOnce).put("maxClicks",maxClicks).put("delayMs",delayMs).put("cooldownMs",interval*1000L).put("sequence",sequenceToJson(sequence)).put("finalMessage",finalMessage);val monitorPrefs=getSharedPreferences("clickora_monitor",MODE_PRIVATE);val oldScenarios=try{JSONArray(monitorPrefs.getString("scenarios","[]")?:"[]")}catch(_:Exception){JSONArray()};val merged=JSONArray();for(i in 0 until oldScenarios.length()){val oldScenario=oldScenarios.getJSONObject(i);if(oldScenario.optString("id")!=scenarioId)merged.put(oldScenario)};merged.put(scenario);monitorPrefs.edit().putString("scenarios",merged.toString()).apply();try{ClickoraMonitorService.start(this@MainActivity);enabled=true;log("Фоновый мониторинг запущен")}catch(e:Exception){status=e.message?:"Не удалось запустить сервис"}}}else{ClickoraMonitorService.stop(this@MainActivity);enabled=false;log("Мониторинг остановлен")}},{page="Боты"},{page="Чат"},{page="Сценарии"},{page="Журнал"})
        "Боты"->BotsPage(p,accountBots,selected,botInput,{botInput=it},botSearch,{botSearch=it},{selected=it;page="Сценарии"},{
         if(!tg.authorized)status="Сначала подключи Telegram в настройках" else {busy=true;status="Ищем бота…";scope.launch{try{val b=TelegramRuntime.addBot(botInput);val owned=b.copy(accountId=activeAccountId);if(bots.none{it.chatId==owned.chatId&&it.accountId==activeAccountId})bots=bots+owned;selected=owned.chatId;botInput="";status="Бот @${b.username} добавлен";log(status)}catch(e:Exception){status=e.message?:"Не удалось добавить бота";log(status)};busy=false}}
@@ -184,8 +200,9 @@ class MainActivity:ComponentActivity(){
         {id,hash->try{if(hash.isNotBlank())SecureTelegramCredentials.save(this@MainActivity,id,hash);TelegramRuntime.start(this@MainActivity)}catch(e:Exception){status=e.message?:"Ошибка сохранения API"}},
         {SecureTelegramCredentials.clear(this@MainActivity);status="API-данные удалены. TDLib-сессия хранится отдельно."})
       }
+      }
      }
-     NavigationBar(containerColor=p.panel,contentColor=p.fg,modifier=Modifier.height(66.dp)){
+     NavigationBar(containerColor=p.panel.copy(alpha=.82f),contentColor=p.fg,modifier=Modifier.height(66.dp).border(0.7.dp,Color.White.copy(alpha=.14f))){
       listOf(Triple("Обзор",Icons.Rounded.Home,"Главная"),Triple("Боты",Icons.Rounded.SmartToy,"Боты"),Triple("Авто",Icons.Rounded.Bolt,"Сценарии"),Triple("Чаты",Icons.Rounded.ChatBubbleOutline,"Чат"),Triple("Кальк.",Icons.Rounded.Calculate,"Калькулятор")).forEach{(label,icon,target)->
        NavigationBarItem(selected=page==target,onClick={page=target},icon={Icon(icon,null)},label={Text(label,fontSize=8.sp,maxLines=1)},colors=NavigationBarItemDefaults.colors(selectedIconColor=p.glow,selectedTextColor=p.glow,indicatorColor=p.accent.copy(alpha=.18f),unselectedIconColor=Muted,unselectedTextColor=Muted))
       }
@@ -199,7 +216,7 @@ class MainActivity:ComponentActivity(){
 @Composable private fun HomePage(p:Palette,status:String,connected:Boolean,bot:BotEntry?,botCount:Int,buttonCount:Int,enabled:Boolean,onToggle:()->Unit,onBots:()->Unit,onChat:()->Unit,onScenario:()->Unit,onLog:()->Unit){
   val automationCardColor by animateColorAsState(targetValue=if(enabled)p.accent.copy(alpha=.16f) else p.panel,label="automation-card-color")
   Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-   Surface(color=automationCardColor,shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth().border(1.dp,p.glow.copy(alpha=if(enabled).42f else .25f),RoundedCornerShape(24.dp))){
+   Surface(color=automationCardColor,shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth().animateContentSize(animationSpec=tween(320)).border(1.dp,p.glow.copy(alpha=if(enabled).42f else .25f),RoundedCornerShape(24.dp))){
     Column(Modifier.padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){
      Box(Modifier.size(82.dp).background(Brush.linearGradient(listOf(p.glow.copy(alpha=.5f),p.accent.copy(alpha=.22f))),CircleShape).border(1.dp,p.glow.copy(alpha=.45f),CircleShape),contentAlignment=Alignment.Center){Icon(if(enabled)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,null,tint=p.glow,modifier=Modifier.size(42.dp))}
      Spacer(Modifier.height(8.dp));Text(if(enabled)"Автоматизация активирована" else "Автоматизация остановлена",fontSize=18.sp,fontWeight=FontWeight.Bold,color=p.fg,textAlign=TextAlign.Center)
@@ -347,7 +364,7 @@ Text("Выбранный бот",color=p.fg,fontWeight=FontWeight.Bold,fontSize=
  val listState=rememberLazyListState()
  LaunchedEffect(bot?.chatId){if(messages.isNotEmpty())listState.scrollToItem(messages.lastIndex)}
  LaunchedEffect(messages.size){if(messages.isNotEmpty())listState.animateScrollToItem(messages.lastIndex)}
- Column(Modifier.fillMaxSize().background(p.bg).padding(horizontal=14.dp,vertical=8.dp)){
+ Column(Modifier.fillMaxSize().background(p.bg.copy(alpha=.76f)).padding(horizontal=14.dp,vertical=8.dp)){
   Surface(color=p.panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){
    Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
     if(bot?.avatarPath!=null)AsyncImage(model=File(bot.avatarPath),contentDescription=bot.title,modifier=Modifier.size(44.dp).background(p.panel2,CircleShape)) else Box(Modifier.size(44.dp).background(p.accent.copy(alpha=.2f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Rounded.SmartToy,null,tint=p.glow)}
