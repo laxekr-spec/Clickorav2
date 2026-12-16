@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -28,13 +29,37 @@ fun ClickoraBackdrop(content: @Composable BoxScope.() -> Unit) {
             .background(cs.background)
             .background(
                 Brush.radialGradient(
-                    colors = listOf(cs.primary.copy(alpha = 0.22f), Color.Transparent),
+                    colors = listOf(cs.primary.copy(alpha = 0.18f), Color.Transparent),
                     center = Offset(0f, 0f),
                     radius = 1400f,
                 )
             ),
-        content = content,
-    )
+    ) {
+        // Soft blurred light fields create depth behind translucent panels.
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .offset(x = (-92).dp, y = 34.dp)
+                .size(250.dp)
+                .background(
+                    Brush.radialGradient(listOf(cs.primary.copy(alpha = 0.30f), Color.Transparent)),
+                    RoundedCornerShape(50),
+                )
+                .blur(48.dp),
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 86.dp, y = (-90).dp)
+                .size(280.dp)
+                .background(
+                    Brush.radialGradient(listOf(cs.secondary.copy(alpha = 0.22f), Color.Transparent)),
+                    RoundedCornerShape(50),
+                )
+                .blur(54.dp),
+        )
+        content()
+    }
 }
 
 /** Заголовок в стиле iOS с учётом статус-бара. */
